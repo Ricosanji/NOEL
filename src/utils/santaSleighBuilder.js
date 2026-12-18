@@ -217,22 +217,22 @@ export function buildSantaSleigh() {
   if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
   root.add(trailMesh);
 
-  // 5. Quỹ đạo liên hoàn mượt mà: Bay ngang bầu trời trăng cực quang -> gần rìa phải màn hình vòng xuống đáp êm lên mặt tuyết -> lướt qua trước quả cầu rồi vút lên bầu trời
+  // 5. Quỹ đạo liên hoàn mượt mà: Bay ngang bầu trời trăng -> gần rìa phải màn hình vòng xuống -> lướt êm trên mặt tuyết & hồ băng trong quả cầu rồi bay vút lên
   const flightCurve = new THREE.CatmullRomCurve3(
     [
-      new THREE.Vector3(-9.6, 5.4, -15.0),
-      new THREE.Vector3(-3.8, 6.0, -11.5),
-      new THREE.Vector3(0.8, 6.2, -8.5),
-      new THREE.Vector3(4.6, 5.4, -9.2),
-      new THREE.Vector3(5.4, 3.2, -5.2),
-      new THREE.Vector3(4.8, 0.6, 0.2),
-      new THREE.Vector3(3.2, -0.78, 3.6),
-      new THREE.Vector3(1.4, -1.08, 5.2),
-      new THREE.Vector3(-0.2, -1.1, 5.4),
-      new THREE.Vector3(-2.0, -1.06, 5.1),
-      new THREE.Vector3(-4.4, -0.45, 3.4),
-      new THREE.Vector3(-6.2, 2.2, -2.5),
-      new THREE.Vector3(-10.5, 5.6, -13.5)
+      new THREE.Vector3(-7.6, 5.2, -13.0),
+      new THREE.Vector3(-3.2, 5.7, -10.5),
+      new THREE.Vector3(0.6, 5.9, -8.5),
+      new THREE.Vector3(3.5, 4.9, -7.8),
+      new THREE.Vector3(3.6, 2.8, -3.2),
+      new THREE.Vector3(2.4, 0.55, 1.0),
+      new THREE.Vector3(1.15, -0.14, 1.1),
+      new THREE.Vector3(0.05, -0.2, 0.88),
+      new THREE.Vector3(-1.05, -0.14, 0.92),
+      new THREE.Vector3(-2.4, 0.65, 0.7),
+      new THREE.Vector3(-3.6, 2.9, -3.8),
+      new THREE.Vector3(-4.8, 4.9, -9.2),
+      new THREE.Vector3(-7.8, 5.4, -12.8)
     ],
     false,
     'centripetal',
@@ -315,7 +315,9 @@ export function buildSantaSleigh() {
 
           const fadeIn = Math.min(1, flightT / 0.05);
           const fadeOut = Math.min(1, (1 - flightT) / 0.05);
-          const smoothScale = 0.46 * Math.min(fadeIn, fadeOut);
+          const globeMinBlend = Math.exp(-Math.pow((flightT - 0.56) * 4.5, 2));
+          const baseScale = 0.46 - globeMinBlend * 0.14;
+          const smoothScale = baseScale * Math.min(fadeIn, fadeOut);
           rig.scale.setScalar(Math.max(0.02, smoothScale));
 
           rig.position.copy(posTmp);
@@ -340,11 +342,11 @@ export function buildSantaSleigh() {
             d.legs[3].rotation.x = -Math.sin(gallop + 0.6) * 0.65;
           }
 
-          // Rải bụi sao cực quang + bụi tuyết trắng khi đáp lướt trên mặt tuyết
+          // Rải bụi sao cực quang + bụi tuyết trắng khi đáp lướt trên mặt tuyết trong quả cầu
           spawnAccum += dt;
           if (spawnAccum >= 0.036) {
             spawnAccum = 0;
-            const isLowSnowSkim = posTmp.y < -0.55;
+            const isLowSnowSkim = posTmp.y < 0.08;
             if (isLowSnowSkim) {
               spawnParticle(
                 posTmp.x + (Math.random() - 0.5) * 0.42,
