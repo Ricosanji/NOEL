@@ -34,6 +34,7 @@ export class FinaleScene extends BaseScene {
     this.nameCenterDir = new THREE.Vector3(0, 0.62, -0.78);
     this.camLookTarget = new THREE.Vector3(0, 0.5, 0);
     this.stage = 'heart'; // heart | rising | sky
+    this.finaleTimeline = null;
     this._dummy = new THREE.Object3D();
   }
 
@@ -151,9 +152,9 @@ export class FinaleScene extends BaseScene {
     this.hud.setCustomSlotHtml(`
       <div class="finale-poetic-box glass-panel" data-role="finale-box">
         <p class="finale-line" data-role="finale-line">${CONFIG.FINALE_LINES[0]}</p>
-        <div style="display:flex;gap:8px;margin-top:4px;">
-          <button type="button" class="btn-ghost" style="flex:1;" data-action="finale-card">Mở Thiệp 3D</button>
-          <button type="button" class="btn-gold" style="flex:1;" data-action="finale-hub">Về Quả Cầu</button>
+        <div class="finale-actions">
+          <button type="button" class="btn-ghost" data-action="finale-card">Mở Thiệp 3D</button>
+          <button type="button" class="btn-gold" data-action="finale-hub">Về Quả Cầu</button>
         </div>
       </div>
     `);
@@ -175,7 +176,7 @@ export class FinaleScene extends BaseScene {
     }
 
     // Nhịp đập trái tim -> hóa sao bay lên trời
-    gsap
+    this.finaleTimeline = gsap
       .timeline()
       .to(this.heartMesh.scale, { x: 1.25, y: 1.25, z: 1.25, duration: 0.9, ease: 'power2.inOut' })
       .add(() => {
@@ -254,5 +255,13 @@ export class FinaleScene extends BaseScene {
     if (this.skyStarMat) this.skyStarMat.uniforms.uPixelRatio.value = dpr;
     if (this.nameStarMat) this.nameStarMat.uniforms.uPixelRatio.value = dpr;
     if (this.auroraMat) this.auroraMat.uniforms.uQuality.value = settings.auroraQuality;
+  }
+
+  dispose() {
+    if (this.finaleTimeline) {
+      this.finaleTimeline.kill();
+      this.finaleTimeline = null;
+    }
+    super.dispose();
   }
 }

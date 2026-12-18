@@ -214,13 +214,15 @@ export class ChristmasTreeScene extends BaseScene {
     });
     const hitGeo = new THREE.SphereGeometry(0.42, 8, 8);
     const hitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    const crownCapGeo = new THREE.CylinderGeometry(0.052, 0.068, 0.065, 10);
+    const hangerGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.16, 5);
 
     const total = this.memories.length;
     for (let i = 0; i < total; i += 1) {
       const mem = this.memories[i];
       const frac = (i + 0.5) / total;
       const y = 1.05 + frac * 2.85;
-      const radius = 1.88 * (1 - frac * 0.68) + 0.24;
+      const radius = 1.62 * (1 - frac * 0.72) + 0.24;
       const angle = i * 1.95;
 
       const mat = new THREE.MeshStandardMaterial({
@@ -253,10 +255,15 @@ export class ChristmasTreeScene extends BaseScene {
       const ring = new THREE.Mesh(ringGeo, goldMat);
       ring.rotation.x = Math.PI / 2;
 
+      const cap = new THREE.Mesh(crownCapGeo, goldMat);
+      cap.position.y = 0.245;
+      const hanger = new THREE.Mesh(hangerGeo, goldMat);
+      hanger.position.y = 0.34;
+
       const hit = new THREE.Mesh(hitGeo, hitMat);
       hit.userData = { memoryIndex: i };
 
-      group.add(sphere, ring, hit);
+      group.add(sphere, ring, cap, hanger, hit);
       this.treeGroup.add(group);
       this.baubles.push(group);
       this.baubleHits.push(hit);

@@ -110,12 +110,14 @@ export function buildSantaSleigh() {
   const runR = runL.clone();
   runR.position.x = 0.34;
 
-  // Đèn pha vàng mũi xe
+  // Đèn pha vàng mũi xe + ánh sáng ấm chiếu sáng Santa & tuần lộc
   const lamp = new THREE.Mesh(
     new THREE.SphereGeometry(0.075, 8, 8),
     new THREE.MeshStandardMaterial({ color: '#fff3c4', emissive: '#ffbf54', emissiveIntensity: 3.0 })
   );
   lamp.position.set(0, 0.34, 0.56);
+  const sleighGlow = new THREE.PointLight('#ffd080', 1.45, 5.2, 1.6);
+  sleighGlow.position.set(0, 0.65, 1.2);
 
   // Túi quà đầy ắp phía sau xe
   const sack = new THREE.Mesh(
@@ -124,7 +126,7 @@ export function buildSantaSleigh() {
   );
   sack.position.set(0, 0.58, -0.22);
 
-  sleigh.add(hull, backRest, goldTrim, runL, runR, lamp, sack);
+  sleigh.add(hull, backRest, goldTrim, runL, runR, lamp, sleighGlow, sack);
   rig.add(sleigh);
 
   // 2. Ông Già Noel ngồi trên xe & vẫy tay
@@ -215,17 +217,17 @@ export function buildSantaSleigh() {
   if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
   root.add(trailMesh);
 
-  // 5. Quỹ đạo bay lượn 3D mượt mà: từ cực quang đáp sát mặt tuyết trước quả cầu rồi vút lên bầu trời trăng
+  // 5. Quỹ đạo bay lượn 3D mượt mà: từ cực quang đáp xuống lướt ngay trên nền tuyết phía trước quả cầu rồi vút lên bầu trời trăng
   const flightCurve = new THREE.CatmullRomCurve3(
     [
       new THREE.Vector3(-14.5, 5.4, -15.5),
-      new THREE.Vector3(-7.8, 3.8, -8.5),
-      new THREE.Vector3(-5.6, 0.9, -1.2),
-      new THREE.Vector3(-4.4, -1.25, 3.6),
-      new THREE.Vector3(0.0, -1.62, 5.5),
-      new THREE.Vector3(4.5, -1.15, 3.5),
-      new THREE.Vector3(5.8, 1.45, -1.8),
-      new THREE.Vector3(7.4, 4.6, -9.5),
+      new THREE.Vector3(-7.6, 3.6, -8.0),
+      new THREE.Vector3(-5.5, 0.95, -0.8),
+      new THREE.Vector3(-4.2, -0.78, 3.7),
+      new THREE.Vector3(0.0, -1.05, 5.5),
+      new THREE.Vector3(4.3, -0.72, 3.6),
+      new THREE.Vector3(5.6, 1.35, -1.4),
+      new THREE.Vector3(7.4, 4.5, -9.2),
       new THREE.Vector3(15.5, 7.2, -17.5)
     ],
     false,
@@ -240,7 +242,6 @@ export function buildSantaSleigh() {
   let bankAngle = 0;
   const posTmp = new THREE.Vector3();
   const lookTmp = new THREE.Vector3();
-  const aheadTmp = new THREE.Vector3();
   const tanNow = new THREE.Vector3();
   const tanNext = new THREE.Vector3();
 
@@ -304,17 +305,21 @@ export function buildSantaSleigh() {
         } else {
           rig.visible = true;
           flightCurve.getPointAt(flightT, posTmp);
-          flightCurve.getPointAt(Math.min(1, flightT + 0.014), lookTmp);
-          flightCurve.getPointAt(Math.min(1, flightT + 0.045), aheadTmp);
+          flightCurve.getTangentAt(flightT, tanNow);
+          flightCurve.getTangentAt(Math.min(1, flightT + 0.03), tanNext);
+
+          const fadeIn = Math.min(1, flightT / 0.06);
+          const fadeOut = Math.min(1, (1 - flightT) / 0.06);
+          const smoothScale = 0.46 * Math.min(fadeIn, fadeOut);
+          rig.scale.setScalar(Math.max(0.02, smoothScale));
 
           rig.position.copy(posTmp);
+          lookTmp.copy(posTmp).add(tanNow);
           rig.lookAt(lookTmp);
 
-          // Nghiêng cánh mượt theo độ cong quỹ đạo rẽ ngang
-          tanNow.subVectors(lookTmp, posTmp).normalize();
-          tanNext.subVectors(aheadTmp, lookTmp).normalize();
+          // Nghiêng cánh mượt theo độ cong tiếp tuyến ngang (không bị giật ở cuối quỹ đạo)
           const crossY = tanNow.z * tanNext.x - tanNow.x * tanNext.z;
-          const targetBank = Math.max(-0.36, Math.min(0.36, crossY * 4.2));
+          const targetBank = Math.max(-0.34, Math.min(0.34, crossY * 3.8));
           bankAngle += (targetBank - bankAngle) * Math.min(1, dt * 4.5);
           rig.rotateZ(bankAngle);
 
@@ -334,7 +339,7 @@ export function buildSantaSleigh() {
           spawnAccum += dt;
           if (spawnAccum >= 0.038) {
             spawnAccum = 0;
-            const isLowSnowSkim = posTmp.y < -0.25;
+            const isLowSnowSkim = posTmp.y < 0.25;
             if (isLowSnowSkim) {
               spawnParticle(
                 posTmp.x + (Math.random() - 0.5) * 0.42,

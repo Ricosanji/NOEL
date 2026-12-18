@@ -216,7 +216,7 @@ export class CinematicTransition {
   async playIn(routeName) {
     this.mount();
     const reduced = this._isReduced();
-    const keepLetterbox = routeName === 'intro' || routeName === 'feature:finale';
+    const keepLetterbox = routeName === 'intro';
     const fromPortal = routeName === 'hub';
 
     gsap.killTweensOf([this.gpuState, this.veil, this.card]);

@@ -270,8 +270,8 @@ export class HubScene extends BaseScene {
     c.height = size;
     const ctx = c.getContext('2d');
     const grad = ctx.createRadialGradient(size / 2, size / 2, 16, size / 2, size / 2, size / 2);
-    grad.addColorStop(0, 'rgba(205, 224, 248, 0.42)');
-    grad.addColorStop(0.32, 'rgba(130, 168, 218, 0.22)');
+    grad.addColorStop(0, 'rgba(218, 234, 255, 0.5)');
+    grad.addColorStop(0.32, 'rgba(138, 176, 224, 0.26)');
     grad.addColorStop(0.7, 'rgba(32, 54, 96, 0.08)');
     grad.addColorStop(1, 'rgba(4, 8, 21, 0)');
     ctx.fillStyle = grad;
@@ -289,7 +289,7 @@ export class HubScene extends BaseScene {
       depthWrite: false
     });
     const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-    floorMesh.position.y = -2.11;
+    floorMesh.position.y = -2.08;
     floorMesh.renderOrder = 2;
     this.scene.add(floorMesh);
   }
@@ -306,11 +306,16 @@ export class HubScene extends BaseScene {
     this.smokeMesh = new THREE.InstancedMesh(geo, mat, count);
     this.smokeMesh.frustumCulled = false;
 
-    const chimneys = [
-      [-1.08, 0.42, -1.0],
-      [-0.36, 0.42, -1.32],
-      [1.14, 0.46, -1.04]
-    ];
+    const villageOffsetY = this.village?.root?.position?.y ?? -0.45;
+    const rawChimneys =
+      this.village && Array.isArray(this.village.chimneyTops) && this.village.chimneyTops.length > 0
+        ? this.village.chimneyTops.slice(0, 4)
+        : [
+            [-1.08, 0.95, -1.0],
+            [-0.36, 0.95, -1.32],
+            [1.14, 0.98, -1.04]
+          ];
+    const chimneys = rawChimneys.map(([cx, cy, cz]) => [cx, cy + villageOffsetY, cz]);
     for (let i = 0; i < count; i += 1) {
       const origin = chimneys[i % chimneys.length];
       this.smokePuffs.push({

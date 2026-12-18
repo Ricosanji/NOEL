@@ -25,8 +25,8 @@ export function createSculptedPineGeometries() {
   const trunkGeo = new THREE.CylinderGeometry(0.036, 0.068, 0.28, 7);
   trunkGeo.translate(0, 0.14, 0);
 
-  // Thân lá 3 tầng rủ tự nhiên có rãnh khía
-  const foliageGeo = new THREE.CylinderGeometry(0.015, 0.31, 0.88, 18, 14, false);
+  // Thân lá 3 tầng liên tục mượt mà có khía lá & độ rủ tự nhiên (tránh nhảy bậc gây gãy normal)
+  const foliageGeo = new THREE.CylinderGeometry(0.012, 0.31, 0.88, 18, 16, false);
   foliageGeo.translate(0, 0.64, 0);
   const fPos = foliageGeo.attributes.position;
   for (let i = 0; i < fPos.count; i += 1) {
@@ -38,20 +38,19 @@ export function createSculptedPineGeometries() {
 
     const hNorm = Math.max(0, Math.min(1, (y - 0.2) / 0.88));
     const theta = Math.atan2(z, x);
-    // 3 tầng tán xếp chồng
-    const tierPhase = (hNorm * 3.0) % 1.0;
-    const tierFlare = 1.0 + (1.0 - tierPhase) * 0.36;
-    const flute = 0.82 + 0.18 * Math.sin(theta * 9.0 + hNorm * 4.0) + 0.08 * Math.cos(theta * 5.0);
-    const droop = r * 0.14 * (1.0 - hNorm * 0.3);
+    // Sóng 3 tầng liên tục (không bị gián đoạn %) + khía lá
+    const tierWave = 0.78 + 0.32 * Math.pow(Math.abs(Math.sin(hNorm * Math.PI * 3.0)), 0.75);
+    const flute = 0.84 + 0.16 * Math.sin(theta * 9.0 + hNorm * 3.5) + 0.07 * Math.cos(theta * 5.0);
+    const droop = r * 0.12 * (1.0 - hNorm * 0.35);
 
-    const scale = tierFlare * flute;
+    const scale = tierWave * flute;
     fPos.setXYZ(i, x * scale, y - droop, z * scale);
   }
   foliageGeo.computeVertexNormals();
 
-  // Lớp tuyết đọng trên các tầng tán rủ
-  const snowCapGeo = new THREE.CylinderGeometry(0.01, 0.25, 0.68, 18, 10, false);
-  snowCapGeo.translate(0, 0.77, 0);
+  // Lớp tuyết đọng hơi phình nhẹ & cao hơn tán lá xanh để không bị Z-fighting
+  const snowCapGeo = new THREE.CylinderGeometry(0.01, 0.24, 0.64, 18, 12, false);
+  snowCapGeo.translate(0, 0.79, 0);
   const sPos = snowCapGeo.attributes.position;
   for (let i = 0; i < sPos.count; i += 1) {
     const x = sPos.getX(i);
@@ -60,12 +59,12 @@ export function createSculptedPineGeometries() {
     const r = Math.hypot(x, z);
     if (r < 0.002) continue;
 
-    const hNorm = Math.max(0, Math.min(1, (y - 0.43) / 0.68));
+    const hNorm = Math.max(0, Math.min(1, (y - 0.47) / 0.64));
     const theta = Math.atan2(z, x);
-    const tierPhase = (hNorm * 2.5) % 1.0;
-    const tierFlare = 0.94 + (1.0 - tierPhase) * 0.32;
-    const flute = 0.84 + 0.16 * Math.sin(theta * 9.0 + hNorm * 4.0);
-    sPos.setXYZ(i, x * tierFlare * flute, y - r * 0.08, z * tierFlare * flute);
+    const tierWave = 0.82 + 0.28 * Math.pow(Math.abs(Math.sin(hNorm * Math.PI * 2.5)), 0.8);
+    const flute = 0.86 + 0.14 * Math.sin(theta * 9.0 + hNorm * 3.5);
+    const sc = tierWave * flute * 1.04;
+    sPos.setXYZ(i, x * sc, y + 0.025 - r * 0.07, z * sc);
   }
   snowCapGeo.computeVertexNormals();
 
@@ -73,20 +72,27 @@ export function createSculptedPineGeometries() {
 }
 
 function createSculptedFrondGeometry(isSnow = false) {
-  const geo = new THREE.ConeGeometry(isSnow ? 0.25 : 0.34, isSnow ? 0.74 : 0.95, 9, 5);
+  const geo = new THREE.ConeGeometry(isSnow ? 0.27 : 0.33, isSnow ? 0.76 : 0.94, 9, 5);
   geo.rotateX(Math.PI * 0.5);
-  geo.translate(0, isSnow ? 0.055 : 0, isSnow ? 0.4 : 0.44);
+  geo.translate(0, isSnow ? 0.065 : 0, isSnow ? 0.42 : 0.44);
 
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
-    const y = pos.getY(i);
+    let y = pos.getY(i);
     const z = pos.getZ(i);
-    const zNorm = Math.max(0, Math.min(1, z / 0.95));
+    const zNorm = Math.max(0, Math.min(1, z / 0.94));
     const ang = Math.atan2(y, x);
-    const needleRuffle = 0.84 + 0.18 * Math.sin(ang * 5.0 + zNorm * 9.0);
-    const droop = zNorm * zNorm * 0.18;
-    pos.setXYZ(i, x * needleRuffle, y * needleRuffle - droop, z);
+    const needleRuffle = 0.85 + 0.16 * Math.sin(ang * 5.0 + zNorm * 8.0);
+    const droop = zNorm * zNorm * 0.16;
+
+    if (isSnow) {
+      // Giữ tuyết chỉ phủ ở mặt trên của cành, không xuyên xuống mặt dưới tán lá
+      y = Math.max(0.032, y * needleRuffle);
+      pos.setXYZ(i, x * needleRuffle * 0.92, y - droop, z);
+    } else {
+      pos.setXYZ(i, x * needleRuffle, y * needleRuffle - droop, z);
+    }
   }
   geo.computeVertexNormals();
   return geo;
@@ -200,10 +206,11 @@ export function buildRealisticHeroTree({ scale = 1, withGifts = true, withBase =
   whorlDefs.forEach((w, wi) => {
     for (let k = 0; k < w.count; k += 1) {
       const ang = (k / w.count) * Math.PI * 2 + wi * 0.42 + (prng() - 0.5) * 0.14;
-      dummy.position.set(Math.cos(ang) * 0.08, w.y + (prng() - 0.5) * 0.07, Math.sin(ang) * 0.08);
-      dummy.rotation.set(w.tilt + (prng() - 0.5) * 0.08, ang, (prng() - 0.5) * 0.08, 'YXZ');
-      const rVar = w.rScale * (0.9 + prng() * 0.2);
-      dummy.scale.set(rVar * 0.92, w.yScale, rVar * 1.15);
+      // Hệ YXZ xoay +Z quanh +Y theo (sin(ang), cos(ang)), khớp chính xác hướng mọc tỏa tâm
+      dummy.position.set(Math.sin(ang) * 0.07, w.y + (prng() - 0.5) * 0.06, Math.cos(ang) * 0.07);
+      dummy.rotation.set(w.tilt + (prng() - 0.5) * 0.07, ang, (prng() - 0.5) * 0.07, 'YXZ');
+      const rVar = w.rScale * (0.92 + prng() * 0.16);
+      dummy.scale.set(rVar * 0.92, w.yScale, rVar * 1.12);
       dummy.updateMatrix();
       frondsInst.setMatrixAt(fIdx, dummy.matrix);
       snowInst.setMatrixAt(fIdx, dummy.matrix);
@@ -225,13 +232,13 @@ export function buildRealisticHeroTree({ scale = 1, withGifts = true, withBase =
   geometriesToDispose.push(crownGeo);
   materialsToDispose.push(crownMat);
 
-  // 4. Dải ruy-băng vàng xoắn 3D quanh tán cây
+  // 4. Dải ruy-băng vàng xoắn 3D ôm sát tán lá
   const ribbonPts = [];
   const ribbonSteps = 64;
   for (let i = 0; i <= ribbonSteps; i += 1) {
     const t = i / ribbonSteps;
     const y = 0.78 + t * 3.45;
-    const r = 1.72 * (1.0 - t * 0.84) + 0.14;
+    const r = 1.56 * (1.0 - t * 0.8) + 0.16;
     const a = t * Math.PI * 8.5;
     ribbonPts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
   }
@@ -262,8 +269,8 @@ export function buildRealisticHeroTree({ scale = 1, withGifts = true, withBase =
   const bulbStates = [];
   for (let i = 0; i < bulbCount; i += 1) {
     const t = i / (bulbCount - 1);
-    const y = 0.72 + t * 3.55 + (prng() - 0.5) * 0.08;
-    const r = 1.78 * (1.0 - t * 0.83) + 0.16;
+    const y = 0.74 + t * 3.5 + (prng() - 0.5) * 0.06;
+    const r = 1.6 * (1.0 - t * 0.8) + 0.17;
     const ang = t * Math.PI * 14.5 + prng() * 0.45;
     const bx = Math.cos(ang) * r;
     const bz = Math.sin(ang) * r;
@@ -297,7 +304,7 @@ export function buildRealisticHeroTree({ scale = 1, withGifts = true, withBase =
   for (let i = 0; i < decoCount; i += 1) {
     const t = (i + 0.5) / decoCount;
     const y = 0.85 + t * 3.1;
-    const r = 1.68 * (1.0 - t * 0.8) + 0.14;
+    const r = 1.54 * (1.0 - t * 0.78) + 0.16;
     const ang = i * 2.39996;
     dummy.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
     dummy.scale.setScalar(0.85 + (i % 3) * 0.16);
