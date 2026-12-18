@@ -1,0 +1,21 @@
+{
+  "name": "aurora-noel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AURORA NOËL – Bầu Trời Của Hai Ta | 3D Mobile-First Christmas Experience",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "gsap": "^3.12.5",
+    "howler": "^2.2.4",
+    "socket.io-client": "^4.8.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

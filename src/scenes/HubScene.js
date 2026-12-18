@@ -1,0 +1,653 @@
+import gsap from 'gsap';
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { createAuroraMaterial } from '../shaders/auroraShader.js';
+import { createSnowParticlesMaterial } from '../shaders/snowParticlesShader.js';
+import {
+  createConstellationLineMaterial,
+  createStarfieldMaterial
+} from '../shaders/starfieldShader.js';
+import { createVolumetricFogMaterial } from '../shaders/volumetricFogShader.js';
+import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { buildNameConstellation } from '../utils/constellationBuilder.js';
+import { createPRNG, damp } from '../utils/math.js';
+import { buildSnowGlobeVillage } from '../utils/villageBuilder.js';
+import { BaseScene } from './BaseScene.js';
+
+/**
+ * Scene Hub chính: Quả cầu tuyết khổng lồ chứa làng tuyết low-poly, hồ băng phản chiếu,
+ * cực quang shader, sương thể tích, 3 lớp tuyết instancing, bầu trời sao thật theo
+ * ANNIVERSARY_DATE, chòm sao riêng từ NAME và 5 đèn lồng tương tác.
+ */
+export class HubScene extends BaseScene {
+  constructor(context) {
+    super(context);
+    this.scene.background = new THREE.Color('#040815');
+    this.scene.fog = new THREE.FogExp2('#050a1a', 0.008);
+
+    this.village = null;
+    this.auroraMeshes = [];
+    this.fogPlanes = [];
+    this.snowLayers = [];
+
+    this.skyStarMat = null;
+    this.asterismLineMat = null;
+    this.nameStarMat = null;
+    this.nameLineMat = null;
+    this.nameCenterDir = new THREE.Vector3(0, 0.62, -0.78);
+
+    this.blizzardIntensity = 0;
+    this.blizzardTween = null;
+    this.skyInspectMode = false;
+    this.selectedLanternId = null;
+
+    this.camPosCurrent = new THREE.Vector3(0, 2.2, 12.2);
+    this.camTargetCurrent = new THREE.Vector3(0, 0.85, 0);
+    this.shakeOffset = new THREE.Vector3();
+
+    this.raycaster = new THREE.Raycaster();
+    this.pointerNdc = new THREE.Vector2();
+
+    this.onLanternSelectCallback = context.onLanternSelect || null;
+    this.onBlizzardCallback = context.onBlizzard || null;
+    this.onMoonEasterEggCallback = context.onMoonEasterEgg || null;
+    this.onMoonChargeCallback = context.onMoonCharge || null;
+
+    this.moonMesh = null;
+    this.moonHitMesh = null;
+    this.holdingMoon = false;
+    this.moonHoldTime = 0;
+    this.moonTriggered = false;
+
+    this._unsubShake = null;
+    this._onCanvasPointerDown = this._onCanvasPointerDown.bind(this);
+    this._onCanvasPointerUp = this._onCanvasPointerUp.bind(this);
+  }
+
+  async init() {
+    this._setupLighting();
+    this._buildAnniversarySky();
+    this._buildWinterMoon();
+    this._buildAuroraCurtains();
+    this._buildVillageAndGlobe();
+    this._buildVolumetricFog();
+    this._buildThreeLayerSnow();
+
+    const canvas = this.context.engine?.canvas;
+    if (canvas) {
+      canvas.addEventListener('pointerdown', this._onCanvasPointerDown);
+      canvas.addEventListener('pointerup', this._onCanvasPointerUp);
+      window.addEventListener('pointercancel', this._onCanvasPointerUp);
+    }
+
+    if (this.context.sensors) {
+      this._unsubShake = this.context.sensors.onShake(() => {
+        this.triggerBlizzard(true);
+      });
+    }
+
+    this.refreshLanternStates();
+  }
+
+  _setupLighting() {
+    const hemi = new THREE.HemisphereLight('#78a6e8', '#151c2e', 0.65);
+    this.scene.add(hemi);
+
+    const moonLight = new THREE.DirectionalLight('#b7d5ff', 1.15);
+    moonLight.position.set(-7, 12, 8);
+    this.scene.add(moonLight);
+
+    const villageWarm = new THREE.PointLight('#ffbe69', 3.4, 10, 1.5);
+    villageWarm.position.set(0, 1.35, -0.2);
+    this.scene.add(villageWarm);
+
+    const pedestalRim = new THREE.PointLight('#e6c27a', 1.8, 12, 1.6);
+    pedestalRim.position.set(3.2, -0.6, 4.2);
+    this.scene.add(pedestalRim);
+  }
+
+  _buildAnniversarySky() {
+    const dpr = this.context.engine ? this.context.engine.getPixelRatio() : 1;
+
+    // 1. Vị trí sao thật theo ANNIVERSARY_DATE & tọa độ quan sát
+    const skyData = buildAnniversarySkyData(
+      CONFIG.ANNIVERSARY_DATE,
+      CONFIG.LOCATION,
+      92,
+      1350
+    );
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(skyData.positions, 3));
+    starGeo.setAttribute('aSize', new THREE.BufferAttribute(skyData.sizes, 1));
+    starGeo.setAttribute('aColor', new THREE.BufferAttribute(skyData.colors, 3));
+    starGeo.setAttribute('aPhase', new THREE.BufferAttribute(skyData.phases, 1));
+    starGeo.setAttribute('aHero', new THREE.BufferAttribute(skyData.heroes, 1));
+
+    this.skyStarMat = createStarfieldMaterial(dpr);
+    const skyPoints = new THREE.Points(starGeo, this.skyStarMat);
+    this.scene.add(skyPoints);
+
+    // Đường nối các chòm sao mùa đông thực tế (mờ thanh tao)
+    if (skyData.asterismPositions.length > 0) {
+      const asterismGeo = new THREE.BufferGeometry();
+      asterismGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(skyData.asterismPositions, 3)
+      );
+      this.asterismLineMat = createConstellationLineMaterial({
+        color: '#8ab4e8',
+        opacity: 0.14
+      });
+      const asterismLines = new THREE.LineSegments(asterismGeo, this.asterismLineMat);
+      this.scene.add(asterismLines);
+    }
+
+    // 2. Chòm sao riêng ghép từ chữ cái CONFIG.NAME
+    const nameData = buildNameConstellation(CONFIG.NAME, 84);
+    this.nameCenterDir.copy(nameData.centerDirection);
+
+    const nameStarGeo = new THREE.BufferGeometry();
+    nameStarGeo.setAttribute('position', new THREE.BufferAttribute(nameData.starPositions, 3));
+    nameStarGeo.setAttribute('aSize', new THREE.BufferAttribute(nameData.starSizes, 1));
+    nameStarGeo.setAttribute('aColor', new THREE.BufferAttribute(nameData.starColors, 3));
+    nameStarGeo.setAttribute('aPhase', new THREE.BufferAttribute(nameData.starPhases, 1));
+    nameStarGeo.setAttribute('aHero', new THREE.BufferAttribute(nameData.starHeroes, 1));
+
+    this.nameStarMat = createStarfieldMaterial(dpr);
+    const nameStars = new THREE.Points(nameStarGeo, this.nameStarMat);
+    this.scene.add(nameStars);
+
+    const nameLineGeo = new THREE.BufferGeometry();
+    nameLineGeo.setAttribute('position', new THREE.BufferAttribute(nameData.linePositions, 3));
+    this.nameLineMat = createConstellationLineMaterial({
+      color: '#f8d892',
+      opacity: 0.44
+    });
+    const nameLines = new THREE.LineSegments(nameLineGeo, this.nameLineMat);
+    this.scene.add(nameLines);
+  }
+
+  _buildWinterMoon() {
+    const moonGroup = new THREE.Group();
+    moonGroup.position.set(-3.85, 6.35, -16);
+
+    const moonMat = new THREE.MeshStandardMaterial({
+      color: '#fff6de',
+      emissive: '#ffe09b',
+      emissiveIntensity: 1.85,
+      roughness: 0.45
+    });
+    this.moonMesh = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 20), moonMat);
+    moonGroup.add(this.moonMesh);
+
+    const hitMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    this.moonHitMesh = new THREE.Mesh(new THREE.SphereGeometry(1.65, 10, 10), hitMat);
+    moonGroup.add(this.moonHitMesh);
+
+    this.scene.add(moonGroup);
+  }
+
+  _buildAuroraCurtains() {
+    const configs = [
+      { w: 72, h: 24, pos: [0, 14, -44], rotY: 0.0, rotX: 0.24, opacity: 0.82, phase: 0.0 },
+      { w: 66, h: 21, pos: [-8, 17, -38], rotY: 0.26, rotX: 0.28, opacity: 0.62, phase: 2.1 },
+      { w: 64, h: 20, pos: [9, 15, -40], rotY: -0.24, rotX: 0.2, opacity: 0.56, phase: 4.3 }
+    ];
+
+    configs.forEach((cfg) => {
+      const geo = new THREE.PlaneGeometry(cfg.w, cfg.h, 36, 12);
+      const mat = createAuroraMaterial({
+        opacity: cfg.opacity,
+        phase: cfg.phase,
+        quality: 1.0
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(...cfg.pos);
+      mesh.rotation.set(cfg.rotX, cfg.rotY, 0);
+      mesh.renderOrder = 1;
+      this.scene.add(mesh);
+      this.auroraMeshes.push(mesh);
+    });
+  }
+
+  _buildVillageAndGlobe() {
+    this.village = buildSnowGlobeVillage();
+    this.village.root.position.set(0, -0.45, 0);
+    this.scene.add(this.village.root);
+  }
+
+  _buildVolumetricFog() {
+    const fogDefs = [
+      { w: 18, h: 6.5, pos: [0, -1.6, 2.2], opacity: 0.2, speed: 0.09 },
+      { w: 22, h: 7.5, pos: [-2.4, -0.9, -2.5], opacity: 0.18, speed: 0.12 },
+      { w: 24, h: 8.5, pos: [2.2, 0.2, -5.6], opacity: 0.16, speed: 0.08 },
+      { w: 14, h: 4.5, pos: [0, -0.1, 0.4], opacity: 0.14, speed: 0.15 },
+      { w: 26, h: 9.0, pos: [0, 1.5, -9.0], opacity: 0.15, speed: 0.07 }
+    ];
+
+    fogDefs.forEach((fd) => {
+      const geo = new THREE.PlaneGeometry(fd.w, fd.h);
+      const mat = createVolumetricFogMaterial({
+        opacity: fd.opacity,
+        speed: fd.speed
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(...fd.pos);
+      mesh.renderOrder = 8;
+      this.scene.add(mesh);
+      this.fogPlanes.push(mesh);
+    });
+  }
+
+  _createSnowInstancedMesh(maxCount, materialOptions, seedKey) {
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const seeds = new Float32Array(maxCount * 4);
+    const prng = createPRNG(seedKey);
+
+    for (let i = 0; i < maxCount; i += 1) {
+      seeds[i * 4] = prng();
+      seeds[i * 4 + 1] = prng() * Math.PI * 2;
+      seeds[i * 4 + 2] = prng();
+      seeds[i * 4 + 3] = 0.5 + prng() * 0.95;
+    }
+
+    quad.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
+    const mat = createSnowParticlesMaterial(materialOptions);
+    const inst = new THREE.InstancedMesh(quad, mat, maxCount);
+    inst.frustumCulled = false;
+
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < maxCount; i += 1) {
+      inst.setMatrixAt(i, identity);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.renderOrder = 11;
+
+    return { inst, mat, maxCount };
+  }
+
+  _buildThreeLayerSnow() {
+    // Lớp 1: Tuyết xoáy bên trong quả cầu pha lê
+    const layer1 = this._createSnowInstancedMesh(
+      650,
+      {
+        size: 0.072,
+        opacity: 0.92,
+        areaRadius: 3.72,
+        areaHeight: 4.9,
+        yOffset: 0.72,
+        fallSpeed: 0.68,
+        globeClip: 1.0,
+        softness: 0.35
+      },
+      'snow_interior'
+    );
+
+    // Lớp 2: Tuyết rơi ngoài không gian trung cảnh
+    const layer2 = this._createSnowInstancedMesh(
+      450,
+      {
+        size: 0.105,
+        opacity: 0.7,
+        areaRadius: 14.5,
+        areaHeight: 16.0,
+        yOffset: 2.0,
+        fallSpeed: 0.92,
+        globeClip: 0.0,
+        softness: 0.55
+      },
+      'snow_mid'
+    );
+
+    // Lớp 3: Bông tuyết bokeh tiền cảnh mềm mại
+    const layer3 = this._createSnowInstancedMesh(
+      110,
+      {
+        size: 0.28,
+        opacity: 0.42,
+        areaRadius: 6.4,
+        areaHeight: 10.5,
+        yOffset: 1.5,
+        fallSpeed: 1.25,
+        globeClip: 0.0,
+        softness: 0.92
+      },
+      'snow_foreground'
+    );
+
+    this.snowLayers = [layer1, layer2, layer3];
+    this.snowLayers.forEach((l) => this.scene.add(l.inst));
+  }
+
+  async enter() {
+    this.isEntering = true;
+    this.camPosCurrent.set(1.8, 6.8, 17.4);
+    this.camTargetCurrent.set(0, 7.2, -16);
+    this.camera.position.copy(this.camPosCurrent);
+    this.camera.lookAt(this.camTargetCurrent);
+
+    await Promise.all([
+      gsap.to(this.camPosCurrent, {
+        x: 0,
+        y: 1.95,
+        z: 12.2,
+        duration: 2.35,
+        ease: 'power3.out'
+      }),
+      gsap.to(this.camTargetCurrent, {
+        x: 0,
+        y: 0.88,
+        z: 0,
+        duration: 2.35,
+        ease: 'power3.out'
+      })
+    ]);
+    this.isEntering = false;
+  }
+
+  setSkyInspectMode(enabled) {
+    this.skyInspectMode = Boolean(enabled);
+    if (this.context.engine) {
+      if (this.skyInspectMode) {
+        this.context.engine.setFocusTarget(0.5, 0.52);
+      } else {
+        this.context.engine.setFocusTarget(0.47, 0.29);
+      }
+    }
+  }
+
+  setSelectedLantern(lanternId) {
+    this.selectedLanternId = lanternId;
+    this.refreshLanternStates();
+  }
+
+  refreshLanternStates() {
+    if (!this.village) return;
+    const storage = this.context.storage;
+    this.village.lanterns.forEach((l) => {
+      const visited = storage ? storage.isLanternVisited(l.id) : false;
+      l.visited = visited;
+    });
+  }
+
+  triggerBlizzard(fromShake = false) {
+    if (this.blizzardTween) {
+      this.blizzardTween.kill();
+    }
+
+    const proxy = { val: Math.max(this.blizzardIntensity, 0.1) };
+    this.blizzardTween = gsap
+      .timeline()
+      .to(proxy, {
+        val: 1.0,
+        duration: 0.45,
+        ease: 'power2.out',
+        onUpdate: () => {
+          this.blizzardIntensity = proxy.val;
+        }
+      })
+      .to(proxy, {
+        val: 0.0,
+        duration: 5.2,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          this.blizzardIntensity = proxy.val;
+        }
+      });
+
+    if (this.context.engine) {
+      this.context.engine.setBlizzardFlash(0.95);
+    }
+
+    if (this.context.audio) {
+      this.context.audio.playBlizzardSwell();
+    }
+
+    if (this.context.storage) {
+      this.context.storage.incrementBlizzard();
+    }
+
+    if (typeof this.onBlizzardCallback === 'function') {
+      this.onBlizzardCallback(fromShake);
+    }
+  }
+
+  _onCanvasPointerDown(event) {
+    if (!this.moonHitMesh) return;
+    const canvas = this.context.engine?.canvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    this.pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObject(this.moonHitMesh, false);
+    if (hits.length > 0) {
+      this.holdingMoon = true;
+      this.moonHoldTime = 0;
+      this.moonTriggered = false;
+    }
+  }
+
+  _onCanvasPointerUp(event) {
+    if (this.holdingMoon) {
+      this.holdingMoon = false;
+      this.moonHoldTime = 0;
+      if (typeof this.onMoonChargeCallback === 'function') {
+        this.onMoonChargeCallback(0);
+      }
+    }
+
+    if (!this.village || this.skyInspectMode) return;
+    if (this.context.sensors && this.context.sensors.wasDragGesture()) return;
+
+    const canvas = this.context.engine?.canvas;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    this.pointerNdc.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    this.pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObjects(this.village.lanternHitTargets, false);
+
+    if (hits.length > 0) {
+      const { lanternId } = hits[0].object.userData;
+      if (lanternId && typeof this.onLanternSelectCallback === 'function') {
+        this.onLanternSelectCallback(lanternId);
+      }
+    }
+  }
+
+  update(dt, elapsed) {
+    if (this.context.sensors) {
+      this.context.sensors.update(dt);
+    }
+
+    if (this.holdingMoon && !this.moonTriggered) {
+      this.moonHoldTime += dt;
+      const pct = Math.min(1, this.moonHoldTime / 5.0);
+      if (typeof this.onMoonChargeCallback === 'function') {
+        this.onMoonChargeCallback(pct);
+      }
+      if (this.moonMesh) {
+        this.moonMesh.scale.setScalar(1.0 + pct * 0.35);
+      }
+      if (this.moonHoldTime >= 5.0) {
+        this.moonTriggered = true;
+        this.holdingMoon = false;
+        if (typeof this.onMoonChargeCallback === 'function') {
+          this.onMoonChargeCallback(0);
+        }
+        if (typeof this.onMoonEasterEggCallback === 'function') {
+          this.onMoonEasterEggCallback();
+        }
+      }
+    } else if (this.moonMesh) {
+      this.moonMesh.scale.setScalar(damp(this.moonMesh.scale.x, 1.0, 6.0, dt));
+    }
+
+    const breath = this.context.sensors ? this.context.sensors.getBreathLevel() : 0;
+    const parallax = this.context.sensors
+      ? this.context.sensors.getParallax()
+      : { x: 0, y: 0 };
+
+    // Cập nhật bầu trời sao & chòm sao riêng
+    if (this.skyStarMat) {
+      this.skyStarMat.uniforms.uTime.value = elapsed;
+    }
+    if (this.asterismLineMat) {
+      this.asterismLineMat.uniforms.uTime.value = elapsed;
+    }
+    if (this.nameStarMat) {
+      this.nameStarMat.uniforms.uTime.value = elapsed;
+    }
+    if (this.nameLineMat) {
+      this.nameLineMat.uniforms.uTime.value = elapsed;
+      this.nameLineMat.uniforms.uOpacity.value = this.skyInspectMode ? 0.68 : 0.44;
+    }
+
+    // Cập nhật cực quang
+    for (let i = 0; i < this.auroraMeshes.length; i += 1) {
+      const u = this.auroraMeshes[i].material.uniforms;
+      u.uTime.value = elapsed;
+      u.uBreath.value = breath;
+      u.uBlizzard.value = this.blizzardIntensity;
+    }
+
+    // Cập nhật hồ băng, kính cầu & animation 5 đèn lồng
+    if (this.village) {
+      this.village.iceLakeMat.uniforms.uTime.value = elapsed;
+      this.village.iceLakeMat.uniforms.uAuroraBoost.value = breath + this.blizzardIntensity * 0.4;
+      this.village.iceLakeMat.uniforms.uBlizzard.value = this.blizzardIntensity;
+
+      this.village.glassMat.uniforms.uTime.value = elapsed;
+      this.village.glassMat.uniforms.uBlizzard.value = this.blizzardIntensity;
+
+      for (let i = 0; i < this.village.lanterns.length; i += 1) {
+        const l = this.village.lanterns[i];
+        const isSel = l.id === this.selectedLanternId;
+        const bob = Math.sin(elapsed * 2.1 + i * 1.3) * 0.035;
+        l.head.position.y = l.baseHeadY + bob;
+        l.head.rotation.y = elapsed * 0.55 + i;
+
+        const targetPulse = isSel
+          ? 3.8
+          : l.visited
+            ? 2.8 + Math.sin(elapsed * 3.0 + i) * 0.35
+            : 2.1 + Math.sin(elapsed * 2.2 + i) * 0.25;
+        l.coreMat.emissiveIntensity = damp(l.coreMat.emissiveIntensity, targetPulse, 6.0, dt);
+        const haloScale = isSel ? 1.15 : l.visited ? 0.92 : 0.76;
+        l.halo.scale.setScalar(damp(l.halo.scale.x, haloScale, 6.0, dt));
+        l.haloMat.opacity = isSel ? 0.95 : l.visited ? 0.8 : 0.62;
+      }
+    }
+
+    // Sương thể tích
+    for (let i = 0; i < this.fogPlanes.length; i += 1) {
+      const u = this.fogPlanes[i].material.uniforms;
+      u.uTime.value = elapsed;
+      u.uBlizzard.value = this.blizzardIntensity;
+    }
+
+    // 3 lớp tuyết instancing
+    for (let i = 0; i < this.snowLayers.length; i += 1) {
+      const u = this.snowLayers[i].mat.uniforms;
+      u.uTime.value = elapsed;
+      u.uBlizzard.value = this.blizzardIntensity;
+    }
+
+    // Chuyển động camera mượt mà (Hub vs Sky Inspect + Gyroscope parallax + Shake)
+    const desiredCamPos = new THREE.Vector3();
+    const desiredTarget = new THREE.Vector3();
+
+    if (this.skyInspectMode) {
+      desiredCamPos.set(parallax.x * 1.4, -0.35 - parallax.y * 0.6, 5.2);
+      desiredTarget.copy(this.nameCenterDir).multiplyScalar(32);
+      desiredTarget.x += parallax.x * 3.2;
+      desiredTarget.y -= parallax.y * 2.0;
+    } else {
+      const aspect = this.camera.aspect || 0.5;
+      const baseZ = aspect < 0.65 ? 12.6 : 11.2;
+      desiredCamPos.set(
+        parallax.x * 1.75,
+        1.95 - parallax.y * 0.75,
+        baseZ - Math.abs(parallax.x) * 0.35
+      );
+      desiredTarget.set(parallax.x * 0.28, 0.88 - parallax.y * 0.16, 0);
+    }
+
+    if (!this.isEntering) {
+      this.camPosCurrent.x = damp(this.camPosCurrent.x, desiredCamPos.x, 4.2, dt);
+      this.camPosCurrent.y = damp(this.camPosCurrent.y, desiredCamPos.y, 4.2, dt);
+      this.camPosCurrent.z = damp(this.camPosCurrent.z, desiredCamPos.z, 4.2, dt);
+
+      this.camTargetCurrent.x = damp(this.camTargetCurrent.x, desiredTarget.x, 4.5, dt);
+      this.camTargetCurrent.y = damp(this.camTargetCurrent.y, desiredTarget.y, 4.5, dt);
+      this.camTargetCurrent.z = damp(this.camTargetCurrent.z, desiredTarget.z, 4.5, dt);
+    }
+
+    // Rung nhẹ camera trong cơn bão tuyết
+    const shakeAmt = this.blizzardIntensity * 0.085;
+    this.shakeOffset.set(
+      Math.sin(elapsed * 34.0) * shakeAmt,
+      Math.cos(elapsed * 29.0) * shakeAmt * 0.7,
+      0
+    );
+
+    this.camera.position.copy(this.camPosCurrent).add(this.shakeOffset);
+    this.camera.lookAt(this.camTargetCurrent);
+  }
+
+  onQualityChange(settings, dpr) {
+    if (this.skyStarMat) this.skyStarMat.uniforms.uPixelRatio.value = dpr;
+    if (this.nameStarMat) this.nameStarMat.uniforms.uPixelRatio.value = dpr;
+
+    this.auroraMeshes.forEach((m) => {
+      m.material.uniforms.uQuality.value = settings.auroraQuality;
+    });
+
+    this.fogPlanes.forEach((plane, idx) => {
+      plane.visible = idx < settings.fogLayers;
+    });
+
+    if (this.snowLayers.length === 3) {
+      this.snowLayers[0].inst.count = Math.min(
+        this.snowLayers[0].maxCount,
+        settings.snowInteriorCount
+      );
+      this.snowLayers[1].inst.count = Math.min(
+        this.snowLayers[1].maxCount,
+        settings.snowMidCount
+      );
+      this.snowLayers[2].inst.count = Math.min(
+        this.snowLayers[2].maxCount,
+        settings.snowForegroundCount
+      );
+    }
+  }
+
+  dispose() {
+    const canvas = this.context.engine?.canvas;
+    if (canvas) {
+      canvas.removeEventListener('pointerdown', this._onCanvasPointerDown);
+      canvas.removeEventListener('pointerup', this._onCanvasPointerUp);
+    }
+    window.removeEventListener('pointercancel', this._onCanvasPointerUp);
+    if (this._unsubShake) {
+      this._unsubShake();
+      this._unsubShake = null;
+    }
+    if (this.blizzardTween) {
+      this.blizzardTween.kill();
+    }
+    if (this.village) {
+      this.village.dispose();
+    }
+    super.dispose();
+  }
+}

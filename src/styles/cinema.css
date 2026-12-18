@@ -1,0 +1,211 @@
+/* =========================================================
+   AURORA NOËL – CINEMA DIRECTION LAYER (LETTERBOX, FLARE, INTERTITLES)
+   ========================================================= */
+
+#cinema-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cinema-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: linear-gradient(180deg, #020309 0%, #050814 100%);
+  z-index: 3;
+  pointer-events: none;
+}
+
+.cinema-bar-top {
+  top: 0;
+  border-bottom: 1px solid rgba(232, 199, 129, 0.22);
+}
+
+.cinema-bar-bottom {
+  bottom: 0;
+  border-top: 1px solid rgba(232, 199, 129, 0.22);
+}
+
+.cinema-veil {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  text-align: center;
+  background: radial-gradient(
+      circle at 50% 42%,
+      rgba(26, 76, 88, 0.42) 0%,
+      rgba(12, 20, 44, 0.92) 48%,
+      rgba(3, 5, 13, 0.98) 100%
+    );
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  z-index: 2;
+}
+
+.cinema-chapter-card {
+  max-width: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+}
+
+.cinema-chapter-star {
+  font-size: 1.05rem;
+  color: #ffe39b;
+  text-shadow: 0 0 18px rgba(255, 224, 146, 0.85);
+}
+
+.cinema-chapter-kicker {
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--gold-mid);
+}
+
+.cinema-chapter-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 7vw, 2.4rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: #fff2cf;
+  text-shadow: 0 6px 28px rgba(232, 199, 129, 0.32);
+}
+
+.cinema-chapter-rule {
+  width: 96px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(232, 199, 129, 0.85), transparent);
+}
+
+.cinema-chapter-sub {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 1.08rem;
+  color: rgba(240, 234, 220, 0.8);
+}
+
+.cinema-flare {
+  position: absolute;
+  top: 50%;
+  left: -30%;
+  width: 160%;
+  height: 3px;
+  opacity: 0;
+  transform: translateY(-50%) scaleX(0.35);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(110, 240, 200, 0.2) 22%,
+    rgba(255, 232, 174, 0.92) 50%,
+    rgba(110, 240, 200, 0.2) 78%,
+    transparent 100%
+  );
+  box-shadow: 0 0 28px 6px rgba(255, 224, 150, 0.42);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* =========================================================
+   ENHANCED MOVIE INTRO TYPOGRAPHY & BOOT PROGRESS
+   ========================================================= */
+.boot-progress-track {
+  width: 150px;
+  height: 2px;
+  border-radius: 999px;
+  margin-top: 8px;
+  overflow: hidden;
+  background: rgba(232, 199, 129, 0.16);
+}
+
+.boot-progress-bar {
+  width: 45%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, #ffe49c, #6ef0c8);
+  animation: bootSweep 1.3s ease-in-out infinite;
+}
+
+@keyframes bootSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(250%); }
+}
+
+.intro-prologue-credit {
+  font-family: var(--font-sans);
+  font-size: 0.65rem;
+  font-weight: 400;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: rgba(239, 231, 214, 0.64);
+  margin-bottom: 14px;
+  opacity: 0;
+}
+
+.intro-title-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+.intro-flare-line {
+  position: absolute;
+  left: -18%;
+  right: -18%;
+  top: 52%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 224, 150, 0.72),
+    transparent
+  );
+  filter: blur(0.6px);
+  opacity: 0;
+  transform: scaleX(0.15);
+  pointer-events: none;
+}
+
+.intro-title-char {
+  display: inline-block;
+  will-change: transform, opacity;
+  background: linear-gradient(
+    120deg,
+    #fff3cf 0%,
+    #e6c27a 40%,
+    #fff9e8 52%,
+    #e6c27a 65%,
+    #fff0c4 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: goldSheen 5.5s ease-in-out infinite;
+}
+
+.intro-title-space {
+  display: inline-block;
+  width: 0.34em;
+}
+
+@keyframes goldSheen {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}

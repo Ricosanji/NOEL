@@ -1,0 +1,475 @@
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+import { createIceLakeMaterial } from '../shaders/iceLakeShader.js';
+import { createSnowGlobeGlassMaterial } from '../shaders/snowGlobeGlassShader.js';
+import { createPRNG, smoothstep } from './math.js';
+
+function createSoftGlowTexture() {
+  const size = 64;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, 'rgba(255, 240, 198, 1)');
+  grad.addColorStop(0.28, 'rgba(246, 200, 118, 0.65)');
+  grad.addColorStop(0.65, 'rgba(220, 155, 70, 0.16)');
+  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/**
+ * Tạo quả cầu tuyết pha lê khổng lồ với ngôi làng Bắc Âu low-poly, hồ băng phản chiếu,
+ * rừng thông tuyết bằng InstancedMesh và 5 chiếc đèn lồng tương tác.
+ */
+export function buildSnowGlobeVillage() {
+  const root = new THREE.Group();
+  const prng = createPRNG('aurora_noel_village_v1');
+
+  const materials = {
+    pedestalDark: new THREE.MeshStandardMaterial({
+      color: '#121521',
+      roughness: 0.36,
+      metalness: 0.45
+    }),
+    pedestalGold: new THREE.MeshStandardMaterial({
+      color: '#e6c27a',
+      roughness: 0.25,
+      metalness: 0.88,
+      emissive: '#4d3612',
+      emissiveIntensity: 0.32
+    }),
+    snowGround: new THREE.MeshStandardMaterial({
+      color: '#dce8f8',
+      roughness: 0.88,
+      metalness: 0.04
+    }),
+    chaletWall: new THREE.MeshStandardMaterial({
+      color: '#2d242a',
+      roughness: 0.82,
+      metalness: 0.08
+    }),
+    chaletRoofSnow: new THREE.MeshStandardMaterial({
+      color: '#eef5ff',
+      roughness: 0.78,
+      metalness: 0.05
+    }),
+    stone: new THREE.MeshStandardMaterial({
+      color: '#465066',
+      roughness: 0.9,
+      metalness: 0.06
+    }),
+    timber: new THREE.MeshStandardMaterial({
+      color: '#3f2c22',
+      roughness: 0.85,
+      metalness: 0.05
+    }),
+    windowGlow: new THREE.MeshStandardMaterial({
+      color: '#ffd894',
+      emissive: '#ffb85c',
+      emissiveIntensity: 2.35,
+      roughness: 0.3
+    }),
+    pineTrunk: new THREE.MeshStandardMaterial({
+      color: '#3a271d',
+      roughness: 0.9
+    }),
+    pineFoliage: new THREE.MeshStandardMaterial({
+      color: '#13312d',
+      roughness: 0.82,
+      metalness: 0.04
+    }),
+    pineSnow: new THREE.MeshStandardMaterial({
+      color: '#eaf3ff',
+      roughness: 0.76
+    })
+  };
+
+  // 1. Đế quả cầu tuyết sang trọng (LatheGeometry)
+  const lathePoints = [
+    new THREE.Vector2(0.0, -1.65),
+    new THREE.Vector2(3.62, -1.65),
+    new THREE.Vector2(3.74, -1.42),
+    new THREE.Vector2(3.48, -1.16),
+    new THREE.Vector2(3.26, -0.92),
+    new THREE.Vector2(3.38, -0.58),
+    new THREE.Vector2(3.98, -0.18),
+    new THREE.Vector2(4.06, 0.0),
+    new THREE.Vector2(3.92, 0.05),
+    new THREE.Vector2(0.0, 0.05)
+  ];
+  const pedestalGeo = new THREE.LatheGeometry(lathePoints, 48);
+  const pedestalMesh = new THREE.Mesh(pedestalGeo, materials.pedestalDark);
+  pedestalMesh.receiveShadow = true;
+  root.add(pedestalMesh);
+
+  // Vòng viền vàng ánh kim trên đế
+  const ringConfigs = [
+    { radius: 4.02, tube: 0.065, y: 0.02 },
+    { radius: 3.36, tube: 0.042, y: -0.64 },
+    { radius: 3.68, tube: 0.05, y: -1.42 }
+  ];
+  ringConfigs.forEach((rc) => {
+    const ringGeo = new THREE.TorusGeometry(rc.radius, rc.tube, 14, 64);
+    ringGeo.rotateX(Math.PI / 2);
+    const ring = new THREE.Mesh(ringGeo, materials.pedestalGold);
+    ring.position.y = rc.y;
+    root.add(ring);
+  });
+
+  // 2. Địa hình tuyết bên trong quả cầu (có hõm hồ băng ở phía trước)
+  const terrainRadius = 3.92;
+  const terrainGeo = new THREE.CircleGeometry(terrainRadius, 56, 0, Math.PI * 2);
+  terrainGeo.rotateX(-Math.PI / 2);
+
+  // Chia lưới thêm bằng Ring/Cylinder top hoặc displace trực tiếp trên CylinderGeometry nhiều vòng
+  terrainGeo.dispose();
+  const discGeo = new THREE.CylinderGeometry(terrainRadius, terrainRadius, 0.14, 56, 14, false);
+  const posAttr = discGeo.attributes.position;
+
+  const getTerrainHeight = (x, z) => {
+    const r = Math.sqrt(x * x + z * z);
+    const edgeDrop = 1.0 - smoothstep(3.15, terrainRadius, r);
+
+    // Đồi thông phía sau và hai bên
+    const backHill = Math.exp(-((x + 0.1) * (x + 0.1) * 0.22 + (z + 1.95) * (z + 1.95) * 0.32)) * 0.92;
+    const leftRidge = Math.exp(-((x + 2.15) * (x + 2.15) * 0.42 + (z + 0.45) * (z + 0.45) * 0.35)) * 0.48;
+    const rightRidge = Math.exp(-((x - 2.05) * (x - 2.05) * 0.42 + (z + 0.2) * (z + 0.2) * 0.35)) * 0.42;
+
+    // Lòng hồ băng hình oval ở trung tâm-trước (0, 0.55)
+    const lx = (x - 0.05) / 1.48;
+    const lz = (z - 0.65) / 1.08;
+    const lakeDist = Math.sqrt(lx * lx + lz * lz);
+    const lakeBasin = (1.0 - smoothstep(0.62, 1.18, lakeDist)) * 0.26;
+
+    const undulation = Math.sin(x * 1.45) * Math.cos(z * 1.35) * 0.05;
+    return Math.max(-0.04, (0.14 + backHill + leftRidge + rightRidge + undulation) * edgeDrop - lakeBasin);
+  };
+
+  for (let i = 0; i < posAttr.count; i += 1) {
+    const vx = posAttr.getX(i);
+    const vy = posAttr.getY(i);
+    const vz = posAttr.getZ(i);
+    if (vy > 0) {
+      posAttr.setY(i, getTerrainHeight(vx, vz));
+    } else {
+      posAttr.setY(i, -0.02);
+    }
+  }
+  discGeo.computeVertexNormals();
+  const terrainMesh = new THREE.Mesh(discGeo, materials.snowGround);
+  terrainMesh.receiveShadow = true;
+  root.add(terrainMesh);
+
+  // 3. Hồ băng phản chiếu cực quang & ánh đèn làng
+  const iceLakeMat = createIceLakeMaterial();
+  const lakeGeo = new THREE.CircleGeometry(1.42, 42);
+  lakeGeo.rotateX(-Math.PI / 2);
+  lakeGeo.scale(1.06, 1.0, 0.78);
+  const lakeMesh = new THREE.Mesh(lakeGeo, iceLakeMat);
+  lakeMesh.position.set(0.05, 0.055, 0.65);
+  root.add(lakeMesh);
+
+  // 4. Làng tuyết Bắc Âu low-poly (nhà gỗ mái tuyết + tháp chuông + cầu đá)
+  const villageGroup = new THREE.Group();
+  root.add(villageGroup);
+
+  const createChalet = ({ x, z, rotY = 0, w = 0.56, h = 0.42, d = 0.52, hasChimney = true }) => {
+    const chalet = new THREE.Group();
+    const baseY = getTerrainHeight(x, z) - 0.03;
+    chalet.position.set(x, baseY, z);
+    chalet.rotation.y = rotY;
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), materials.chaletWall);
+    body.position.y = h * 0.5;
+    chalet.add(body);
+
+    const roofHeight = h * 0.76;
+    const roofGeo = new THREE.ConeGeometry(Math.max(w, d) * 0.84, roofHeight, 4);
+    roofGeo.rotateY(Math.PI / 4);
+    const roof = new THREE.Mesh(roofGeo, materials.chaletRoofSnow);
+    roof.position.y = h + roofHeight * 0.42;
+    chalet.add(roof);
+
+    // Cửa sổ phát sáng vàng ấm áp
+    const winGeo = new THREE.PlaneGeometry(w * 0.24, h * 0.34);
+    const winFront = new THREE.Mesh(winGeo, materials.windowGlow);
+    winFront.position.set(-w * 0.18, h * 0.52, d * 0.505);
+    chalet.add(winFront);
+
+    const winFront2 = new THREE.Mesh(winGeo, materials.windowGlow);
+    winFront2.position.set(w * 0.18, h * 0.52, d * 0.505);
+    chalet.add(winFront2);
+
+    const winSide = new THREE.Mesh(winGeo, materials.windowGlow);
+    winSide.rotation.y = Math.PI / 2;
+    winSide.position.set(w * 0.505, h * 0.52, 0);
+    chalet.add(winSide);
+
+    if (hasChimney) {
+      const chimney = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.18, roofHeight * 0.75, w * 0.18),
+        materials.stone
+      );
+      chimney.position.set(w * 0.22, h + roofHeight * 0.46, -d * 0.15);
+      chalet.add(chimney);
+    }
+
+    villageGroup.add(chalet);
+  };
+
+  const chalets = [
+    { x: -1.18, z: -0.92, rotY: 0.42, w: 0.62, h: 0.44, d: 0.54 },
+    { x: -0.45, z: -1.24, rotY: 0.12, w: 0.56, h: 0.4, d: 0.5 },
+    { x: 1.02, z: -0.96, rotY: -0.45, w: 0.64, h: 0.46, d: 0.56 },
+    { x: 1.72, z: -0.32, rotY: -0.85, w: 0.52, h: 0.38, d: 0.48 },
+    { x: -1.96, z: 0.22, rotY: 0.92, w: 0.54, h: 0.39, d: 0.48 },
+    { x: 1.85, z: 0.94, rotY: -1.35, w: 0.5, h: 0.36, d: 0.46 },
+    { x: -1.78, z: 1.15, rotY: 1.25, w: 0.48, h: 0.36, d: 0.45 }
+  ];
+  chalets.forEach(createChalet);
+
+  // Tháp chuông Giáng Sinh biểu tượng
+  const chapel = new THREE.Group();
+  const chapelY = getTerrainHeight(-0.88, -1.42) - 0.04;
+  chapel.position.set(-0.88, chapelY, -1.42);
+  chapel.rotation.y = 0.32;
+
+  const towerBody = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.05, 0.5), materials.chaletWall);
+  towerBody.position.y = 0.525;
+  chapel.add(towerBody);
+
+  const spireGeo = new THREE.ConeGeometry(0.42, 0.85, 4);
+  spireGeo.rotateY(Math.PI / 4);
+  const spire = new THREE.Mesh(spireGeo, materials.chaletRoofSnow);
+  spire.position.y = 1.44;
+  chapel.add(spire);
+
+  const lancetWin = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.42), materials.windowGlow);
+  lancetWin.position.set(0, 0.65, 0.255);
+  chapel.add(lancetWin);
+
+  const finialStar = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.085, 0),
+    materials.pedestalGold
+  );
+  finialStar.position.y = 1.94;
+  chapel.add(finialStar);
+  villageGroup.add(chapel);
+
+  // Cầu đá & gỗ nhỏ bắc qua vịnh hồ băng
+  const bridge = new THREE.Group();
+  bridge.position.set(1.12, 0.14, 0.58);
+  bridge.rotation.y = -0.35;
+  const deckGeo = new THREE.BoxGeometry(0.84, 0.06, 0.3);
+  const deck = new THREE.Mesh(deckGeo, materials.timber);
+  deck.position.y = 0.06;
+  bridge.add(deck);
+  const railGeo = new THREE.BoxGeometry(0.84, 0.08, 0.04);
+  const rail1 = new THREE.Mesh(railGeo, materials.timber);
+  rail1.position.set(0, 0.15, 0.13);
+  const rail2 = rail1.clone();
+  rail2.position.z = -0.13;
+  bridge.add(rail1, rail2);
+  villageGroup.add(bridge);
+
+  // Dây đèn lễ hội nhỏ ấm áp nối quanh quảng trường
+  const garlandPoints = [
+    new THREE.Vector3(-1.18, getTerrainHeight(-1.18, -0.92) + 0.42, -0.92),
+    new THREE.Vector3(-0.45, getTerrainHeight(-0.45, -1.24) + 0.38, -1.24),
+    new THREE.Vector3(0.35, getTerrainHeight(0.35, -1.1) + 0.3, -1.1),
+    new THREE.Vector3(1.02, getTerrainHeight(1.02, -0.96) + 0.42, -0.96)
+  ];
+  const garlandCurve = new THREE.CatmullRomCurve3(garlandPoints);
+  const bulbGeo = new THREE.SphereGeometry(0.028, 6, 6);
+  for (let i = 0; i <= 18; i += 1) {
+    const pt = garlandCurve.getPoint(i / 18);
+    const bulb = new THREE.Mesh(bulbGeo, materials.windowGlow);
+    bulb.position.copy(pt);
+    villageGroup.add(bulb);
+  }
+
+  // 5. Rừng thông phủ tuyết bằng InstancedMesh (3 draw calls duy nhất)
+  const treeCount = 42;
+  const trunkGeo = new THREE.CylinderGeometry(0.045, 0.065, 0.24, 6);
+  trunkGeo.translate(0, 0.12, 0);
+  const pineLowerGeo = new THREE.ConeGeometry(0.28, 0.56, 7);
+  pineLowerGeo.translate(0, 0.46, 0);
+  const pineSnowGeo = new THREE.ConeGeometry(0.21, 0.38, 7);
+  pineSnowGeo.translate(0, 0.72, 0);
+
+  const trunksInst = new THREE.InstancedMesh(trunkGeo, materials.pineTrunk, treeCount);
+  const pinesInst = new THREE.InstancedMesh(pineLowerGeo, materials.pineFoliage, treeCount);
+  const snowCapsInst = new THREE.InstancedMesh(pineSnowGeo, materials.pineSnow, treeCount);
+
+  const dummy = new THREE.Object3D();
+  let placed = 0;
+  let attempts = 0;
+
+  while (placed < treeCount && attempts < 400) {
+    attempts += 1;
+    const angle = prng() * Math.PI * 2;
+    const radius = 1.45 + prng() * 2.1;
+    const tx = Math.cos(angle) * radius;
+    const tz = Math.sin(angle) * radius;
+
+    // Tránh lòng hồ phía trước
+    const lx = (tx - 0.05) / 1.65;
+    const lz = (tz - 0.65) / 1.25;
+    if (lx * lx + lz * lz < 1.0) continue;
+
+    // Tránh quá sát mặt trước để không che tầm nhìn hồ băng & làng
+    if (tz > 1.75 && Math.abs(tx) < 1.2) continue;
+
+    // Tránh nhà & tháp chuông
+    let tooClose = false;
+    for (let c = 0; c < chalets.length; c += 1) {
+      const ch = chalets[c];
+      if (Math.hypot(tx - ch.x, tz - ch.z) < 0.66) {
+        tooClose = true;
+        break;
+      }
+    }
+    if (Math.hypot(tx + 0.88, tz + 1.42) < 0.75) tooClose = true;
+    if (tooClose) continue;
+
+    const ty = getTerrainHeight(tx, tz) - 0.03;
+    const scale = 0.72 + prng() * 0.78;
+    dummy.position.set(tx, ty, tz);
+    dummy.rotation.set(0, prng() * Math.PI * 2, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+
+    trunksInst.setMatrixAt(placed, dummy.matrix);
+    pinesInst.setMatrixAt(placed, dummy.matrix);
+    snowCapsInst.setMatrixAt(placed, dummy.matrix);
+    placed += 1;
+  }
+
+  trunksInst.count = placed;
+  pinesInst.count = placed;
+  snowCapsInst.count = placed;
+  trunksInst.instanceMatrix.needsUpdate = true;
+  pinesInst.instanceMatrix.needsUpdate = true;
+  snowCapsInst.instanceMatrix.needsUpdate = true;
+  root.add(trunksInst, pinesInst, snowCapsInst);
+
+  // 6. 5 chiếc đèn lồng tương tác trong làng
+  const glowTex = createSoftGlowTexture();
+  const lanterns = [];
+  const lanternHitTargets = [];
+
+  const postGeo = new THREE.CylinderGeometry(0.02, 0.026, 0.38, 6);
+  const coreGeo = new THREE.OctahedronGeometry(0.095, 1);
+  const capGeo = new THREE.ConeGeometry(0.14, 0.09, 6);
+  const hitGeo = new THREE.SphereGeometry(0.52, 10, 10);
+  const hitMat = new THREE.MeshBasicMaterial({
+    transparent: true,
+    opacity: 0,
+    depthWrite: false
+  });
+
+  CONFIG.LANTERNS.forEach((def, idx) => {
+    const [lx, lyOffset, lz] = def.position;
+    const groundY = getTerrainHeight(lx, lz);
+
+    const group = new THREE.Group();
+    group.position.set(lx, groundY, lz);
+
+    const post = new THREE.Mesh(postGeo, materials.pedestalDark);
+    post.position.y = 0.19;
+    group.add(post);
+
+    const lanternHead = new THREE.Group();
+    lanternHead.position.y = 0.36 + lyOffset * 0.25;
+    group.add(lanternHead);
+
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: def.color,
+      emissive: def.color,
+      emissiveIntensity: 2.6,
+      roughness: 0.2
+    });
+    const core = new THREE.Mesh(coreGeo, coreMat);
+    lanternHead.add(core);
+
+    const cap = new THREE.Mesh(capGeo, materials.pedestalGold);
+    cap.position.y = 0.11;
+    lanternHead.add(cap);
+
+    const rim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.11, 0.012, 6, 12),
+      materials.pedestalGold
+    );
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = -0.08;
+    lanternHead.add(rim);
+
+    const spriteMat = new THREE.SpriteMaterial({
+      map: glowTex,
+      color: def.color,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const halo = new THREE.Sprite(spriteMat);
+    halo.scale.set(0.78, 0.78, 1);
+    lanternHead.add(halo);
+
+    // Hit sphere vô hình đủ lớn để chạm dễ dàng trên điện thoại
+    const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+    hitMesh.position.copy(lanternHead.position);
+    hitMesh.userData = { lanternId: def.id, index: idx };
+    group.add(hitMesh);
+    lanternHitTargets.push(hitMesh);
+
+    root.add(group);
+    lanterns.push({
+      id: def.id,
+      index: idx,
+      def,
+      group,
+      head: lanternHead,
+      baseHeadY: lanternHead.position.y,
+      coreMat,
+      haloMat: spriteMat,
+      halo,
+      hitMesh,
+      visited: false
+    });
+  });
+
+  // 7. Vòm pha lê quả cầu tuyết
+  const glassMat = createSnowGlobeGlassMaterial();
+  const glassGeo = new THREE.SphereGeometry(4.18, 48, 36);
+  const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+  glassMesh.position.y = 1.05;
+  glassMesh.renderOrder = 10;
+  root.add(glassMesh);
+
+  return {
+    root,
+    lanterns,
+    lanternHitTargets,
+    iceLakeMat,
+    glassMat,
+    dispose() {
+      glowTex.dispose();
+      root.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m.dispose());
+          } else {
+            obj.material.dispose();
+          }
+        }
+      });
+    }
+  };
+}
