@@ -644,9 +644,9 @@ export function buildSnowGlobeVillage() {
   loco.add(chassis);
 
   // Lưỡi gạt tuyết mũi tàu & 2 bộ giảm chấn đỏ
-  const cowcatcher = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.09, 4), ironMat);
-  cowcatcher.rotation.set(Math.PI * 0.32, Math.PI * 0.25, 0);
-  cowcatcher.position.set(0, 0.042, 0.205);
+  const cowcatcher = new THREE.Mesh(new THREE.ConeGeometry(0.062, 0.085, 4), ironMat);
+  cowcatcher.rotation.set(Math.PI * 0.45, Math.PI * 0.25, 0);
+  cowcatcher.position.set(0, 0.04, 0.205);
   loco.add(cowcatcher);
 
   const bufGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.024, 6);
@@ -1042,9 +1042,26 @@ export function buildSnowGlobeVillage() {
   let skaterBoost = 0;
   let chapelBoost = 0;
   const trainPosTmp = new THREE.Vector3();
-  const trainLookTmp = new THREE.Vector3();
+  const trainTanTmp = new THREE.Vector3();
   const funnelLocalOffset = new THREE.Vector3(0, 0.265, 0.13);
   const funnelWorldTmp = new THREE.Vector3();
+
+  // Định hướng toa tàu theo tiếp tuyến không gian cục bộ (tránh lỗi lookAt world-space của root)
+  const orientTrainUnit = (unit, uVal) => {
+    const u = ((uVal % 1.0) + 1.0) % 1.0;
+    trainCurve.getPointAt(u, trainPosTmp);
+    trainCurve.getTangentAt(u, trainTanTmp);
+    unit.position.set(trainPosTmp.x, trainPosTmp.y + 0.008, trainPosTmp.z);
+    const pitch = -Math.asin(Math.max(-0.35, Math.min(0.35, trainTanTmp.y)));
+    const yaw = Math.atan2(trainTanTmp.x, trainTanTmp.z);
+    unit.rotation.set(pitch, yaw, 0, 'YXZ');
+  };
+
+  // Đặt vị trí chuẩn ngay ở frame 0
+  orientTrainUnit(loco, trainU);
+  orientTrainUnit(tender, trainU - 0.022);
+  orientTrainUnit(carriages[0], trainU - 0.047);
+  orientTrainUnit(carriages[1], trainU - 0.075);
 
   return {
     root,
@@ -1094,23 +1111,11 @@ export function buildSnowGlobeVillage() {
       trainU = (trainU + dt * trainSpeed) % 1.0;
       crankAngle += dt * trainSpeed * 185.0;
 
-      trainCurve.getPointAt(trainU, trainPosTmp);
-      trainCurve.getPointAt((trainU + 0.015) % 1.0, trainLookTmp);
-      loco.position.copy(trainPosTmp);
-      loco.lookAt(trainLookTmp);
-
-      trainCurve.getPointAt((trainU - 0.022 + 1.0) % 1.0, trainPosTmp);
-      trainCurve.getPointAt((trainU - 0.022 + 1.015) % 1.0, trainLookTmp);
-      tender.position.copy(trainPosTmp);
-      tender.lookAt(trainLookTmp);
-
+      orientTrainUnit(loco, trainU);
+      orientTrainUnit(tender, trainU - 0.022);
       const carOffsets = [0.047, 0.075];
       for (let c = 0; c < carriages.length; c += 1) {
-        const cu = (trainU - carOffsets[c] + 1.0) % 1.0;
-        trainCurve.getPointAt(cu, trainPosTmp);
-        trainCurve.getPointAt((cu + 0.015) % 1.0, trainLookTmp);
-        carriages[c].position.copy(trainPosTmp);
-        carriages[c].lookAt(trainLookTmp);
+        orientTrainUnit(carriages[c], trainU - carOffsets[c]);
       }
 
       for (let w = 0; w < trainWheels.length; w += 1) {

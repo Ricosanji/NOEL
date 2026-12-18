@@ -8,6 +8,7 @@ import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
 import { normalizeNameForStars } from '../utils/constellationBuilder.js';
+import { damp } from '../utils/math.js';
 import { BaseScene } from './BaseScene.js';
 
 function createCalligraphyTexture() {
@@ -19,23 +20,18 @@ function createCalligraphyTexture() {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(184, 139, 66, 0.55)';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(24, 24, w - 48, h - 48);
-
   ctx.fillStyle = '#2d1c15';
   ctx.textAlign = 'center';
   ctx.font = 'italic 600 34px Georgia, serif';
-  ctx.fillText(`Gửi ${CONFIG.NAME},`, w / 2, 110);
+  ctx.fillText(`Gửi ${CONFIG.NAME},`, w / 2, 118);
 
-  // Ngắt dòng thông điệp CONFIG.MESSAGE gọn gàng
-  ctx.font = 'italic 500 25px Georgia, serif';
+  ctx.font = 'italic 500 24px Georgia, serif';
   const words = CONFIG.MESSAGE.split(/\s+/);
   const lines = [];
   let current = '';
   for (let i = 0; i < words.length; i += 1) {
     const test = current ? `${current} ${words[i]}` : words[i];
-    if (ctx.measureText(test).width > w - 104) {
+    if (ctx.measureText(test).width > w - 112) {
       lines.push(current);
       current = words[i];
     } else {
@@ -44,15 +40,74 @@ function createCalligraphyTexture() {
   }
   if (current) lines.push(current);
 
-  let y = 185;
-  for (let i = 0; i < Math.min(lines.length, 10); i += 1) {
+  let y = 192;
+  for (let i = 0; i < Math.min(lines.length, 9); i += 1) {
     ctx.fillText(lines[i], w / 2, y);
-    y += 44;
+    y += 45;
   }
 
   ctx.fillStyle = '#8b5b22';
-  ctx.font = '600 22px Georgia, serif';
-  ctx.fillText(`✦ Đêm Giáng Sinh · ${normalizeNameForStars(CONFIG.NAME)} ✦`, w / 2, h - 84);
+  ctx.font = '600 21px Georgia, serif';
+  ctx.fillText(`✦ Đêm Giáng Sinh · ${normalizeNameForStars(CONFIG.NAME)} ✦`, w / 2, h - 88);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLeftPageTexture() {
+  const w = 512;
+  const h = 768;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+
+  const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 30, w * 0.5, h * 0.45, 420);
+  bg.addColorStop(0, '#f9f4e8');
+  bg.addColorStop(1, '#e8dcc2');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(184, 139, 66, 0.58)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(24, 24, w - 48, h - 48);
+  ctx.strokeStyle = 'rgba(184, 139, 66, 0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(36, 36, w - 72, h - 72);
+
+  // Vòng tròn thiên văn trang trí trên trang trái
+  ctx.strokeStyle = 'rgba(168, 122, 48, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(w * 0.5, h * 0.42, 118, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(w * 0.5, h * 0.42, 92, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Ngôi sao kỷ niệm ở tâm vòng tròn
+  ctx.fillStyle = '#c89236';
+  ctx.font = '600 54px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('✦', w * 0.5, h * 0.42);
+
+  ctx.fillStyle = '#2f1f14';
+  ctx.font = '600 32px Georgia, serif';
+  ctx.fillText('AURORA NOËL', w * 0.5, 132);
+
+  ctx.fillStyle = '#7c531e';
+  ctx.font = 'italic 24px Georgia, serif';
+  ctx.fillText('Bầu Trời Của Hai Ta', w * 0.5, 178);
+
+  ctx.fillStyle = '#3a2417';
+  ctx.font = 'italic 600 28px Georgia, serif';
+  ctx.fillText(`Chòm sao ${normalizeNameForStars(CONFIG.NAME)}`, w * 0.5, h * 0.68);
+
+  ctx.fillStyle = 'rgba(104, 72, 32, 0.8)';
+  ctx.font = '20px Georgia, serif';
+  ctx.fillText('24 · 12 · Giáng Sinh An Lành', w * 0.5, h * 0.76);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -71,6 +126,7 @@ export class PopupCardScene extends BaseScene {
     this.rightPageHinge = new THREE.Group();
     this.popGroup = new THREE.Group();
 
+    this.leftPageTex = null;
     this.textTex = null;
     this.handwritingMat = null;
     this.starMat = null;
@@ -87,14 +143,14 @@ export class PopupCardScene extends BaseScene {
     this._buildPopupBook();
     this._mountHud();
 
-    this.camera.position.set(0, 2.6, 5.4);
-    this.camera.lookAt(0, 0.45, 0);
+    this.camera.position.set(0, 1.85, 5.4);
+    this.camera.lookAt(0, 0.18, 0);
   }
 
   _setupLights() {
-    this.scene.add(new THREE.HemisphereLight('#84b4ff', '#1a1b2c', 0.85));
-    const warm = new THREE.PointLight('#ffd082', 3.0, 12);
-    warm.position.set(0, 2.2, 2.6);
+    this.scene.add(new THREE.HemisphereLight('#8cb8ff', '#1a1b2c', 0.92));
+    const warm = new THREE.PointLight('#ffd48a', 3.2, 14);
+    warm.position.set(0, 2.2, 3.2);
     this.scene.add(warm);
   }
 
@@ -143,66 +199,108 @@ export class PopupCardScene extends BaseScene {
   }
 
   _buildPopupBook() {
-    this.cardGroup.rotation.x = -0.35;
+    // Nghiêng nhẹ mặt thiệp hướng về phía người xem (+X rotation)
+    this.cardGroup.position.set(0, 0.14, 0);
+    this.cardGroup.rotation.x = 0.56;
     this.scene.add(this.cardGroup);
 
-    const pageW = 1.65;
-    const pageH = 2.45;
-    const coverMat = new THREE.MeshStandardMaterial({ color: '#1b2644', roughness: 0.5, metalness: 0.35 });
-    const ivoryMat = new THREE.MeshStandardMaterial({ color: '#f5eedc', roughness: 0.8 });
+    const pageW = 1.62;
+    const pageH = 2.38;
+    const coverMat = new THREE.MeshStandardMaterial({ color: '#1b2644', roughness: 0.45, metalness: 0.35 });
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: '#f3ebd8', roughness: 0.8 });
     const goldMat = new THREE.MeshStandardMaterial({
       color: '#f2ce82',
       emissive: '#94681c',
-      emissiveIntensity: 0.55,
+      emissiveIntensity: 0.5,
       roughness: 0.25,
       metalness: 0.85
     });
 
-    // Trang trái (bản lề tại x = 0)
-    const leftPage = new THREE.Mesh(new THREE.BoxGeometry(pageW, 0.06, pageH), ivoryMat);
-    leftPage.position.set(-pageW * 0.5, 0, 0);
-    const leftBack = new THREE.Mesh(new THREE.BoxGeometry(pageW + 0.06, 0.04, pageH + 0.06), coverMat);
-    leftBack.position.set(-pageW * 0.5, -0.04, 0);
-    this.leftPageHinge.add(leftPage, leftBack);
-    this.leftPageHinge.rotation.z = 1.38; // Bắt đầu gập đóng
+    // Gáy sách ánh vàng ở chính giữa x = 0
+    const spine = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.055, 0.055, pageH + 0.12, 12),
+      goldMat
+    );
+    spine.rotation.x = Math.PI / 2;
+    spine.position.set(0, -0.015, 0);
+    this.cardGroup.add(spine);
+
+    // Trang trái (bản lề mở V chuẩn: từ đóng -2.95 rad sang mở -0.16 rad)
+    const leftCover = new THREE.Mesh(new THREE.BoxGeometry(pageW + 0.08, 0.04, pageH + 0.1), coverMat);
+    leftCover.position.set(-pageW * 0.5 - 0.02, -0.03, 0);
+    const leftPaper = new THREE.Mesh(new THREE.BoxGeometry(pageW, 0.045, pageH), ivoryMat);
+    leftPaper.position.set(-pageW * 0.5, 0.012, 0);
+
+    this.leftPageTex = createLeftPageTexture();
+    const leftFace = new THREE.Mesh(
+      new THREE.PlaneGeometry(pageW - 0.06, pageH - 0.06),
+      new THREE.MeshStandardMaterial({ map: this.leftPageTex, roughness: 0.72 })
+    );
+    leftFace.rotation.x = -Math.PI / 2;
+    leftFace.position.set(-pageW * 0.5, 0.037, 0);
+
+    // Đèn nến trang trí gắn ngay trên góc bìa dưới trang trái
+    const cornerHolderL = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 8), goldMat);
+    cornerHolderL.position.set(-pageW + 0.18, 0.09, pageH * 0.5 - 0.18);
+    const cornerFlameL = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 8),
+      new THREE.MeshBasicMaterial({ color: '#ffe08f' })
+    );
+    cornerFlameL.position.set(-pageW + 0.18, 0.19, pageH * 0.5 - 0.18);
+
+    this.leftPageHinge.add(leftCover, leftPaper, leftFace, cornerHolderL, cornerFlameL);
+    this.leftPageHinge.rotation.z = -2.92;
     this.cardGroup.add(this.leftPageHinge);
 
-    // Trang phải chứa shader chữ viết tay
-    const rightBase = new THREE.Mesh(new THREE.BoxGeometry(pageW, 0.05, pageH), coverMat);
-    rightBase.position.set(pageW * 0.5, -0.03, 0);
+    // Trang phải (mở V đối xứng +0.16 rad, chứa shader chữ viết tay)
+    const rightCover = new THREE.Mesh(new THREE.BoxGeometry(pageW + 0.08, 0.04, pageH + 0.1), coverMat);
+    rightCover.position.set(pageW * 0.5 + 0.02, -0.03, 0);
+    const rightPaper = new THREE.Mesh(new THREE.BoxGeometry(pageW, 0.045, pageH), ivoryMat);
+    rightPaper.position.set(pageW * 0.5, 0.012, 0);
+
     this.textTex = createCalligraphyTexture();
     this.handwritingMat = createHandwritingRevealMaterial(this.textTex);
-    const rightFace = new THREE.Mesh(new THREE.PlaneGeometry(pageW - 0.08, pageH - 0.08), this.handwritingMat);
+    const rightFace = new THREE.Mesh(new THREE.PlaneGeometry(pageW - 0.06, pageH - 0.06), this.handwritingMat);
     rightFace.rotation.x = -Math.PI / 2;
-    rightFace.position.set(pageW * 0.5, 0.005, 0);
-    this.rightPageHinge.add(rightBase, rightFace);
-    this.rightPageHinge.rotation.z = -0.18;
+    rightFace.position.set(pageW * 0.5, 0.037, 0);
+
+    const cornerHolderR = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.14, 8), goldMat);
+    cornerHolderR.position.set(pageW - 0.18, 0.09, pageH * 0.5 - 0.18);
+    const cornerFlameR = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 8),
+      new THREE.MeshBasicMaterial({ color: '#ffe08f' })
+    );
+    cornerFlameR.position.set(pageW - 0.18, 0.19, pageH * 0.5 - 0.18);
+
+    this.rightPageHinge.add(rightCover, rightPaper, rightFace, cornerHolderR, cornerFlameR);
+    this.rightPageHinge.rotation.z = 0.16;
     this.cardGroup.add(this.rightPageHinge);
 
-    // Cây thông & đèn pop-up bật đứng từ nếp gấp giữa
-    const popTreeMat = new THREE.MeshStandardMaterial({ color: '#144237', roughness: 0.72 });
-    const t1 = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.75, 6), popTreeMat);
-    t1.position.y = 0.42;
-    const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.62, 6), popTreeMat);
-    t2.position.y = 0.85;
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), goldMat);
-    star.position.y = 1.24;
-    this.popGroup.add(t1, t2, star);
-    this.popGroup.scale.y = 0.02;
-    this.cardGroup.add(this.popGroup);
+    // Cụm pop-up cây thông 3 tầng & hộp quà nhỏ bật dựng từ gáy giữa
+    const popTreeMat = new THREE.MeshStandardMaterial({ color: '#14483a', roughness: 0.72 });
+    const tBase = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.42, 8), popTreeMat);
+    tBase.position.y = 0.24;
+    const tMid = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 8), popTreeMat);
+    tMid.position.y = 0.48;
+    const tTop = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 8), popTreeMat);
+    tTop.position.y = 0.69;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), goldMat);
+    star.position.y = 0.92;
+    const gift1 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.11, 0.14),
+      new THREE.MeshStandardMaterial({ color: '#b5283d', roughness: 0.5 })
+    );
+    gift1.position.set(-0.22, 0.06, 0.16);
+    const gift2 = new THREE.Mesh(
+      new THREE.BoxGeometry(0.12, 0.13, 0.12),
+      new THREE.MeshStandardMaterial({ color: '#276480', roughness: 0.5 })
+    );
+    gift2.position.set(0.21, 0.07, 0.14);
 
-    // Đèn nến nhỏ quanh thiệp
-    const candleGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.28, 10);
-    [-1.4, 1.4].forEach((cx) => {
-      const candle = new THREE.Mesh(candleGeo, ivoryMat);
-      candle.position.set(cx, -0.1, 1.25);
-      const flame = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 8, 8),
-        new THREE.MeshBasicMaterial({ color: '#ffd984' })
-      );
-      flame.position.set(cx, 0.12, 1.25);
-      this.cardGroup.add(candle, flame);
-    });
+    this.popGroup.add(tBase, tMid, tTop, star, gift1, gift2);
+    this.popGroup.position.set(0, 0.03, -0.58);
+    this.popGroup.scale.set(1, 0.02, 1);
+    this.cardGroup.add(this.popGroup);
   }
 
   _mountHud() {
@@ -213,9 +311,11 @@ export class PopupCardScene extends BaseScene {
       metricLabel: 'Đêm Giáng Sinh'
     });
     this.hud.setCustomSlotHtml(`
-      <div style="width:100%;max-width:420px;display:flex;gap:10px;">
-        <button type="button" class="btn-ghost" style="flex:1;" data-action="replay-ink">Viết lại nét chữ</button>
-        <button type="button" class="btn-gold" style="flex:1.4;" data-action="save-card">Lưu thiệp thành ảnh</button>
+      <div class="finale-poetic-box glass-panel" style="padding:10px 12px;">
+        <div class="finale-actions" style="margin-top:0;">
+          <button type="button" class="btn-ghost" data-action="replay-ink">Viết lại nét chữ</button>
+          <button type="button" class="btn-gold" data-action="save-card">Lưu thiệp thành ảnh</button>
+        </div>
       </div>
     `);
 
@@ -234,14 +334,17 @@ export class PopupCardScene extends BaseScene {
     if (this.handwritingMat) {
       this.handwritingMat.uniforms.uProgress.value = 0;
     }
-    gsap.killTweensOf([this.leftPageHinge.rotation, this.popGroup.scale]);
-    gsap.to(this.leftPageHinge.rotation, { z: 0.22, duration: 1.2, ease: 'power3.out' });
-    gsap.to(this.popGroup.scale, { y: 1.0, duration: 1.25, delay: 0.2, ease: 'back.out(1.6)' });
+    gsap.killTweensOf([this.leftPageHinge.rotation, this.popGroup.scale, this.handwritingMat?.uniforms?.uProgress]);
+    this.leftPageHinge.rotation.z = -2.92;
+    this.popGroup.scale.y = 0.02;
+
+    gsap.to(this.leftPageHinge.rotation, { z: -0.16, duration: 1.25, ease: 'power3.out' });
+    gsap.to(this.popGroup.scale, { y: 1.0, duration: 1.15, delay: 0.35, ease: 'back.out(1.6)' });
     if (this.handwritingMat) {
       gsap.to(this.handwritingMat.uniforms.uProgress, {
         value: 1.0,
         duration: 4.5,
-        delay: 0.6,
+        delay: 0.75,
         ease: 'power1.inOut'
       });
     }
@@ -262,7 +365,6 @@ export class PopupCardScene extends BaseScene {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
-    // Dải cực quang mềm
     const aurora = ctx.createRadialGradient(540, 420, 40, 540, 420, 560);
     aurora.addColorStop(0, 'rgba(68, 224, 180, 0.34)');
     aurora.addColorStop(0.6, 'rgba(72, 130, 238, 0.16)');
@@ -270,7 +372,6 @@ export class PopupCardScene extends BaseScene {
     ctx.fillStyle = aurora;
     ctx.fillRect(0, 0, w, 980);
 
-    // Khung vàng ánh kim
     ctx.strokeStyle = 'rgba(232, 199, 129, 0.65)';
     ctx.lineWidth = 4;
     ctx.strokeRect(56, 56, w - 112, h - 112);
@@ -284,7 +385,6 @@ export class PopupCardScene extends BaseScene {
     ctx.fillStyle = '#d9ecf8';
     ctx.fillText(`Chòm sao ${normalizeNameForStars(CONFIG.NAME)} · Bầu Trời Của Hai Ta`, w / 2, 290);
 
-    // Thiệp giấy ngà ở giữa
     ctx.fillStyle = '#f5eedc';
     ctx.fillRect(110, 440, w - 220, 1120);
     ctx.strokeStyle = '#d4af5e';
@@ -354,9 +454,13 @@ export class PopupCardScene extends BaseScene {
     if (this.snowMat) this.snowMat.uniforms.uTime.value = elapsed;
     if (this.handwritingMat) this.handwritingMat.uniforms.uTime.value = elapsed;
 
+    const aspect = this.camera.aspect || 0.5;
+    const targetZ = aspect < 0.62 ? 6.4 : 5.3;
+    this.camera.position.z = damp(this.camera.position.z, targetZ, 5.0, dt);
+
     const p = this.context.sensors ? this.context.sensors.getParallax() : { x: 0, y: 0 };
-    this.cardGroup.rotation.y = p.x * 0.28;
-    this.cardGroup.rotation.x = -0.34 - p.y * 0.14;
+    this.cardGroup.rotation.y = damp(this.cardGroup.rotation.y, p.x * 0.25, 6.0, dt);
+    this.cardGroup.rotation.x = damp(this.cardGroup.rotation.x, 0.56 - p.y * 0.14, 6.0, dt);
   }
 
   onQualityChange(settings, dpr) {
@@ -365,6 +469,8 @@ export class PopupCardScene extends BaseScene {
   }
 
   dispose() {
+    gsap.killTweensOf([this.leftPageHinge.rotation, this.popGroup.scale, this.handwritingMat?.uniforms?.uProgress]);
+    if (this.leftPageTex) this.leftPageTex.dispose();
     if (this.textTex) this.textTex.dispose();
     super.dispose();
   }

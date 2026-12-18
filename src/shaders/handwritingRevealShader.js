@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Shader hiển thị nét chữ viết tay hiện dần từ trái sang phải, từ trên xuống dưới
- * kèm ánh ngòi bút vàng lấp lánh dọc biên nét viết.
+ * kèm khung viền vàng cố định & ánh ngòi bút vàng lấp lánh dọc biên nét viết.
  */
 export function createHandwritingRevealMaterial(textTexture) {
   return new THREE.ShaderMaterial({
@@ -30,24 +30,32 @@ export function createHandwritingRevealMaterial(textTexture) {
         vec4 tex = texture2D(uTextTex, vUv);
 
         // Chảy từng dòng từ trên (vUv.y = 1) xuống dưới (vUv.y = 0)
-        float rowCount = 7.0;
-        float rowIndex = floor((1.0 - vUv.y) * rowCount);
+        float rowCount = 10.0;
+        float rowIndex = floor(clamp(1.0 - vUv.y, 0.0, 0.999) * rowCount);
         float rowProgress = clamp(uProgress * rowCount - rowIndex, 0.0, 1.0);
-        float sweep = smoothstep(rowProgress - 0.12, rowProgress + 0.02, vUv.x);
+        float sweep = smoothstep(rowProgress - 0.14, rowProgress + 0.03, vUv.x);
         float revealed = 1.0 - sweep;
 
         // Ánh vàng ngòi bút ngay tại điểm nét đang viết
-        float nibGlow = exp(-abs(vUv.x - rowProgress) * 26.0) * step(0.01, rowProgress) * step(rowProgress, 0.99);
+        float nibGlow = exp(-abs(vUv.x - rowProgress) * 28.0) * step(0.01, rowProgress) * step(rowProgress, 0.99);
 
-        // Nền giấy kem ngà ấm áp
-        vec3 paperCol = vec3(0.96, 0.93, 0.86);
-        vec3 inkCol = vec3(0.22, 0.15, 0.12);
-        vec3 goldNib = vec3(1.0, 0.82, 0.42);
+        // Nền giấy kem ngà ấm áp có viền vàng sang trọng
+        float edgeShade = length((vUv - vec2(0.5)) * vec2(1.0, 0.85));
+        vec3 paperCol = mix(vec3(0.97, 0.94, 0.88), vec3(0.90, 0.85, 0.75), smoothstep(0.32, 0.78, edgeShade));
+        vec3 goldLine = vec3(0.78, 0.58, 0.28);
+
+        // Khung viền kép mảnh luôn hiện rõ quanh trang giấy
+        float bx = abs(vUv.x - 0.5);
+        float by = abs(vUv.y - 0.5);
+        float outerFrame = step(0.452, max(bx, by)) * (1.0 - step(0.464, max(bx, by)));
+        float innerFrame = step(0.432, max(bx, by)) * (1.0 - step(0.438, max(bx, by)));
+        paperCol = mix(paperCol, goldLine, clamp(outerFrame * 0.65 + innerFrame * 0.35, 0.0, 1.0));
 
         float inkMask = tex.a * revealed;
-        vec3 col = mix(paperCol, inkCol, inkMask);
-        col += goldNib * nibGlow * tex.a * 0.95;
-        col += goldNib * nibGlow * 0.08 * (0.8 + 0.2 * sin(uTime * 8.0));
+        vec3 col = mix(paperCol, tex.rgb, inkMask);
+        vec3 goldNib = vec3(1.0, 0.84, 0.44);
+        col += goldNib * nibGlow * tex.a * 0.9;
+        col += goldNib * nibGlow * 0.07 * (0.8 + 0.2 * sin(uTime * 8.0));
 
         gl_FragColor = vec4(col, 1.0);
       }
