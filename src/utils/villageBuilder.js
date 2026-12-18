@@ -545,7 +545,7 @@ export function buildSnowGlobeVillage() {
   campfire.add(flame1, flame2);
   villageGroup.add(campfire);
 
-  // Tàu hỏa hơi nước Bắc Âu chạy vòng quanh ngôi làng tuyết + tà vẹt gỗ
+  // Tàu hỏa hơi nước Bắc Âu chi tiết: Đường ray đôi bằng thép + 56 tà vẹt gỗ
   const trackPts = [];
   const trackSegs = 28;
   for (let i = 0; i < trackSegs; i += 1) {
@@ -555,12 +555,53 @@ export function buildSnowGlobeVillage() {
     trackPts.push(new THREE.Vector3(rx, getTerrainHeight(rx, rz) + 0.045, rz));
   }
   const trainCurve = new THREE.CatmullRomCurve3(trackPts, true, 'centripetal', 0.5);
-  const railTubeGeo = new THREE.TubeGeometry(trainCurve, 72, 0.016, 5, true);
-  const railMesh = new THREE.Mesh(railTubeGeo, materials.pedestalGold);
-  villageGroup.add(railMesh);
 
-  const tieCount = 42;
-  const tieGeo = new THREE.BoxGeometry(0.18, 0.022, 0.042);
+  const leftRailPts = [];
+  const rightRailPts = [];
+  const railSamples = 56;
+  const rPtTmp = new THREE.Vector3();
+  const rTanTmp = new THREE.Vector3();
+  for (let i = 0; i < railSamples; i += 1) {
+    const u = i / railSamples;
+    trainCurve.getPointAt(u, rPtTmp);
+    trainCurve.getTangentAt(u, rTanTmp);
+    const lenXZ = Math.max(0.0001, Math.hypot(rTanTmp.x, rTanTmp.z));
+    const rightX = -rTanTmp.z / lenXZ;
+    const rightZ = rTanTmp.x / lenXZ;
+    leftRailPts.push(new THREE.Vector3(rPtTmp.x - rightX * 0.055, rPtTmp.y, rPtTmp.z - rightZ * 0.055));
+    rightRailPts.push(new THREE.Vector3(rPtTmp.x + rightX * 0.055, rPtTmp.y, rPtTmp.z + rightZ * 0.055));
+  }
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: '#9db0c8',
+    roughness: 0.28,
+    metalness: 0.88
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: '#1b2030',
+    roughness: 0.45,
+    metalness: 0.65
+  });
+  const coalMat = new THREE.MeshStandardMaterial({
+    color: '#12151e',
+    roughness: 0.72,
+    metalness: 0.25
+  });
+  const tailGlowMat = new THREE.MeshStandardMaterial({
+    color: '#ff5270',
+    emissive: '#ff2b4e',
+    emissiveIntensity: 2.6,
+    roughness: 0.2
+  });
+
+  const leftRailCurve = new THREE.CatmullRomCurve3(leftRailPts, true, 'centripetal', 0.5);
+  const rightRailCurve = new THREE.CatmullRomCurve3(rightRailPts, true, 'centripetal', 0.5);
+  villageGroup.add(
+    new THREE.Mesh(new THREE.TubeGeometry(leftRailCurve, 84, 0.01, 5, true), steelMat),
+    new THREE.Mesh(new THREE.TubeGeometry(rightRailCurve, 84, 0.01, 5, true), steelMat)
+  );
+
+  const tieCount = 56;
+  const tieGeo = new THREE.BoxGeometry(0.18, 0.018, 0.036);
   const tiesInst = new THREE.InstancedMesh(tieGeo, materials.timber, tieCount);
   tiesInst.frustumCulled = false;
   const tieDummy = new THREE.Object3D();
@@ -570,51 +611,181 @@ export function buildSnowGlobeVillage() {
     const u = t / tieCount;
     trainCurve.getPointAt(u, tiePos);
     trainCurve.getPointAt((u + 0.01) % 1, tieLook);
-    tieDummy.position.set(tiePos.x, tiePos.y - 0.015, tiePos.z);
-    tieDummy.lookAt(tieLook.x, tieLook.y - 0.015, tieLook.z);
+    tieDummy.position.set(tiePos.x, tiePos.y - 0.012, tiePos.z);
+    tieDummy.lookAt(tieLook.x, tieLook.y - 0.012, tieLook.z);
     tieDummy.updateMatrix();
     tiesInst.setMatrixAt(t, tieDummy.matrix);
   }
   tiesInst.instanceMatrix.needsUpdate = true;
   villageGroup.add(tiesInst);
 
+  // Bánh xe lửa chung (trục X để xoay quanh X khi tàu chạy dọc +Z)
+  const wheelGeo = new THREE.CylinderGeometry(0.032, 0.032, 0.014, 10);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.018, 6);
+  hubGeo.rotateZ(Math.PI / 2);
+  const trainWheels = [];
+
+  const attachWheelPair = (parent, zPos, radiusScale = 1.0) => {
+    [-0.055, 0.055].forEach((wx) => {
+      const wg = new THREE.Group();
+      wg.position.set(wx, 0.032 * radiusScale, zPos);
+      wg.scale.setScalar(radiusScale);
+      wg.add(new THREE.Mesh(wheelGeo, materials.crimson), new THREE.Mesh(hubGeo, materials.pedestalGold));
+      parent.add(wg);
+      trainWheels.push(wg);
+    });
+  };
+
+  // 1. Đầu máy hơi nước cổ điển (Lò hơi đen viền đồng thau + buồng lái đỏ + thanh truyền động)
   const loco = new THREE.Group();
-  const locoBoiler = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.24, 10), materials.crimson);
-  locoBoiler.rotation.x = Math.PI / 2;
-  locoBoiler.position.set(0, 0.09, 0.04);
-  const locoCab = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.17, 0.14), materials.crimson);
-  locoCab.position.set(0, 0.11, -0.11);
-  const locoRoof = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.025, 0.16), materials.pedestalGold);
-  locoRoof.position.set(0, 0.2, -0.11);
-  const locoFunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.1, 7), materials.pedestalDark);
-  locoFunnel.position.set(0, 0.18, 0.11);
-  const locoLamp = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), materials.windowGlow);
-  locoLamp.position.set(0, 0.1, 0.17);
-  loco.add(locoBoiler, locoCab, locoRoof, locoFunnel, locoLamp);
-  addToyTarget(loco, 'train', [0, 0.12, 0], 0.85);
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.028, 0.36), ironMat);
+  chassis.position.set(0, 0.048, 0.01);
+  loco.add(chassis);
+
+  // Lưỡi gạt tuyết mũi tàu & 2 bộ giảm chấn đỏ
+  const cowcatcher = new THREE.Mesh(new THREE.ConeGeometry(0.065, 0.09, 4), ironMat);
+  cowcatcher.rotation.set(Math.PI * 0.32, Math.PI * 0.25, 0);
+  cowcatcher.position.set(0, 0.042, 0.205);
+  loco.add(cowcatcher);
+
+  const bufGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.024, 6);
+  bufGeo.rotateX(Math.PI / 2);
+  [-0.04, 0.04].forEach((bx) => {
+    const buf = new THREE.Mesh(bufGeo, materials.crimson);
+    buf.position.set(bx, 0.052, 0.195);
+    loco.add(buf);
+  });
+
+  // Lò hơi & 3 đai đồng thau sáng bóng
+  const boilerGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.23, 12);
+  boilerGeo.rotateX(Math.PI / 2);
+  const locoBoiler = new THREE.Mesh(boilerGeo, ironMat);
+  locoBoiler.position.set(0, 0.115, 0.045);
+  loco.add(locoBoiler);
+
+  const bandGeo = new THREE.TorusGeometry(0.062, 0.006, 6, 16);
+  [-0.025, 0.045, 0.115].forEach((bz) => {
+    const band = new THREE.Mesh(bandGeo, materials.pedestalGold);
+    band.position.set(0, 0.115, bz);
+    loco.add(band);
+  });
+
+  // Nắp lò trước + đèn pha vàng + vòm hơi nước + ống khói loe
+  const steamDome = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), materials.pedestalGold);
+  steamDome.position.set(0, 0.175, 0.015);
+  const bellDome = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 8), materials.pedestalGold);
+  bellDome.position.set(0, 0.172, 0.075);
+  const locoFunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.016, 0.095, 8), ironMat);
+  locoFunnel.position.set(0, 0.205, 0.13);
+  const funnelRim = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.006, 6, 12), materials.pedestalGold);
+  funnelRim.rotation.x = Math.PI / 2;
+  funnelRim.position.set(0, 0.25, 0.13);
+  const lampHousing = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.036), materials.pedestalGold);
+  lampHousing.position.set(0, 0.155, 0.168);
+  const locoLamp = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), materials.windowGlow);
+  locoLamp.position.set(0, 0.155, 0.188);
+  loco.add(steamDome, bellDome, locoFunnel, funnelRim, lampHousing, locoLamp);
+
+  // Buồng lái đỏ + 2 cửa sổ hông sáng đèn + mái vòm phủ tuyết
+  const locoCab = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.14, 0.125), materials.crimson);
+  locoCab.position.set(0, 0.13, -0.115);
+  const cabRoofBase = new THREE.Mesh(new THREE.BoxGeometry(0.158, 0.024, 0.148), materials.pedestalGold);
+  cabRoofBase.position.set(0, 0.208, -0.115);
+  const cabRoofSnow = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 0.14), materials.chaletRoofSnow);
+  cabRoofSnow.position.set(0, 0.226, -0.115);
+  const cabWinGeo = new THREE.PlaneGeometry(0.062, 0.052);
+  [-0.072, 0.072].forEach((cx) => {
+    const cw = new THREE.Mesh(cabWinGeo, materials.windowGlow);
+    cw.rotation.y = cx > 0 ? Math.PI / 2 : -Math.PI / 2;
+    cw.position.set(cx, 0.148, -0.115);
+    loco.add(cw);
+  });
+  loco.add(locoCab, cabRoofBase, cabRoofSnow);
+
+  // 3 cặp bánh xe đầu máy + 2 thanh truyền động (side rods)
+  attachWheelPair(loco, 0.125, 0.92);
+  attachWheelPair(loco, 0.02, 1.08);
+  attachWheelPair(loco, -0.09, 1.08);
+
+  const sideRods = [];
+  const rodGeo = new THREE.BoxGeometry(0.008, 0.01, 0.19);
+  [-0.066, 0.066].forEach((rx) => {
+    const rod = new THREE.Mesh(rodGeo, steelMat);
+    rod.position.set(rx, 0.035, -0.02);
+    loco.add(rod);
+    sideRods.push({ mesh: rod, baseX: rx });
+  });
+
+  addToyTarget(loco, 'train', [0, 0.14, 0], 0.9);
   villageGroup.add(loco);
 
+  // 2. Toa than đá (Coal Tender) nối ngay sau đầu máy
+  const tender = new THREE.Group();
+  const tenderChassis = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.024, 0.19), ironMat);
+  tenderChassis.position.y = 0.044;
+  const tenderBody = new THREE.Mesh(new THREE.BoxGeometry(0.132, 0.085, 0.18), materials.crimson);
+  tenderBody.position.y = 0.098;
+  const tenderTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.016, 0.19), materials.pedestalGold);
+  tenderTrim.position.y = 0.142;
+  const coalPile = new THREE.Mesh(new THREE.DodecahedronGeometry(0.056, 1), coalMat);
+  coalPile.scale.set(1.0, 0.55, 1.25);
+  coalPile.position.y = 0.145;
+  tender.add(tenderChassis, tenderBody, tenderTrim, coalPile);
+  attachWheelPair(tender, 0.055, 0.85);
+  attachWheelPair(tender, -0.055, 0.85);
+  villageGroup.add(tender);
+
+  // 3. Hai toa khách cổ điển (cửa sổ chia 3 ô sáng ấm + sọc vàng + mái vòm tuyết + đèn đuôi đỏ)
   const carriages = [];
+  const carWinGeo = new THREE.PlaneGeometry(0.054, 0.048);
   for (let c = 0; c < 2; c += 1) {
     const car = new THREE.Group();
+    const carChassis = new THREE.Mesh(new THREE.BoxGeometry(0.126, 0.024, 0.29), ironMat);
+    carChassis.position.y = 0.044;
     const body = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.13, 0.24),
-      c === 0 ? materials.pineFoliage : materials.chaletWall
+      new THREE.BoxGeometry(0.138, 0.115, 0.275),
+      c === 0 ? materials.pineFoliage : materials.crimson
     );
-    body.position.y = 0.09;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.025, 0.25), materials.chaletRoofSnow);
-    roof.position.y = 0.165;
-    const carWin = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.055, 0.16), materials.windowGlow);
-    carWin.position.y = 0.1;
-    car.add(body, roof, carWin);
+    body.position.y = 0.112;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.014, 0.28), materials.pedestalGold);
+    stripe.position.y = 0.082;
+    const roofBase = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.022, 0.295), materials.pedestalGold);
+    roofBase.position.y = 0.178;
+    const roofSnow = new THREE.Mesh(new THREE.BoxGeometry(0.142, 0.022, 0.285), materials.chaletRoofSnow);
+    roofSnow.position.y = 0.198;
+
+    // 3 ô cửa sổ ấm áp hai bên toa
+    [-0.082, 0, 0.082].forEach((wz) => {
+      [-0.07, 0.07].forEach((wx) => {
+        const w = new THREE.Mesh(carWinGeo, materials.windowGlow);
+        w.rotation.y = wx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        w.position.set(wx, 0.122, wz);
+        car.add(w);
+      });
+    });
+
+    car.add(carChassis, body, stripe, roofBase, roofSnow);
+    attachWheelPair(car, 0.09, 0.85);
+    attachWheelPair(car, -0.09, 0.85);
+
+    // Lan can & đèn lồng đỏ ở đuôi toa cuối cùng
+    if (c === 1) {
+      const balcony = new THREE.Mesh(new THREE.BoxGeometry(0.134, 0.042, 0.014), materials.pedestalGold);
+      balcony.position.set(0, 0.076, -0.148);
+      const tailLamp = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), tailGlowMat);
+      tailLamp.position.set(0, 0.125, -0.146);
+      car.add(balcony, tailLamp);
+    }
+
     villageGroup.add(car);
     carriages.push(car);
   }
 
-  // Khói hơi nước từ ống khói đầu tàu hỏa (InstancedMesh)
-  const steamCount = 12;
+  // Khói hơi nước bồng bềnh từ ống khói đầu tàu hỏa (InstancedMesh)
+  const steamCount = 16;
   const steamGeo = new THREE.SphereGeometry(0.036, 6, 6);
-  const steamMat = new THREE.MeshBasicMaterial({ color: '#eef6ff', transparent: true, opacity: 0.45, depthWrite: false });
+  const steamMat = new THREE.MeshBasicMaterial({ color: '#eef6ff', transparent: true, opacity: 0.48, depthWrite: false });
   const steamInst = new THREE.InstancedMesh(steamGeo, steamMat, steamCount);
   steamInst.frustumCulled = false;
   const steamPuffs = [];
@@ -623,7 +794,7 @@ export function buildSnowGlobeVillage() {
     trainDummy.position.set(0, -10, 0);
     trainDummy.updateMatrix();
     steamInst.setMatrixAt(i, trainDummy.matrix);
-    steamPuffs.push({ x: 0, y: -10, z: 0, life: (i / steamCount) * 1.1, maxLife: 1.1 });
+    steamPuffs.push({ x: 0, y: -10, z: 0, life: (i / steamCount) * 1.25, maxLife: 1.25 });
   }
   steamInst.instanceMatrix.needsUpdate = true;
   villageGroup.add(steamInst);
@@ -865,13 +1036,14 @@ export function buildSnowGlobeVillage() {
   root.add(glassMesh);
 
   let trainU = 0.12;
+  let crankAngle = 0;
   let trainBoost = 0;
   let windmillBoost = 0;
   let skaterBoost = 0;
   let chapelBoost = 0;
   const trainPosTmp = new THREE.Vector3();
   const trainLookTmp = new THREE.Vector3();
-  const funnelLocalOffset = new THREE.Vector3(0, 0.24, 0.11);
+  const funnelLocalOffset = new THREE.Vector3(0, 0.265, 0.13);
   const funnelWorldTmp = new THREE.Vector3();
 
   return {
@@ -917,20 +1089,40 @@ export function buildSnowGlobeVillage() {
       flame1.scale.set(1, flicker, 1);
       flame2.scale.set(1, 0.85 + Math.cos(elapsed * 21.0) * 0.22, 1);
 
-      // Tàu hỏa hơi nước chạy vòng quanh đường ray làng
-      const trainSpeed = 0.048 + (trainBoost > 0 ? 0.065 : 0);
+      // Tàu hỏa hơi nước + toa than + 2 toa khách + bánh xe & thanh truyền động
+      const trainSpeed = 0.044 + (trainBoost > 0 ? 0.062 : 0);
       trainU = (trainU + dt * trainSpeed) % 1.0;
+      crankAngle += dt * trainSpeed * 185.0;
+
       trainCurve.getPointAt(trainU, trainPosTmp);
       trainCurve.getPointAt((trainU + 0.015) % 1.0, trainLookTmp);
       loco.position.copy(trainPosTmp);
       loco.lookAt(trainLookTmp);
 
+      trainCurve.getPointAt((trainU - 0.022 + 1.0) % 1.0, trainPosTmp);
+      trainCurve.getPointAt((trainU - 0.022 + 1.015) % 1.0, trainLookTmp);
+      tender.position.copy(trainPosTmp);
+      tender.lookAt(trainLookTmp);
+
+      const carOffsets = [0.047, 0.075];
       for (let c = 0; c < carriages.length; c += 1) {
-        const cu = (trainU - (c + 1) * 0.024 + 1.0) % 1.0;
+        const cu = (trainU - carOffsets[c] + 1.0) % 1.0;
         trainCurve.getPointAt(cu, trainPosTmp);
         trainCurve.getPointAt((cu + 0.015) % 1.0, trainLookTmp);
         carriages[c].position.copy(trainPosTmp);
         carriages[c].lookAt(trainLookTmp);
+      }
+
+      for (let w = 0; w < trainWheels.length; w += 1) {
+        trainWheels[w].rotation.x = crankAngle;
+      }
+      for (let r = 0; r < sideRods.length; r += 1) {
+        const sr = sideRods[r];
+        sr.mesh.position.set(
+          sr.baseX,
+          0.035 + Math.sin(crankAngle) * 0.012,
+          -0.02 + Math.cos(crankAngle) * 0.012
+        );
       }
 
       // Khói hơi nước bốc lên chính xác từ đỉnh ống khói đầu tàu (tính trực tiếp theo quaternion)

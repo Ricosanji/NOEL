@@ -217,24 +217,38 @@ export function buildSantaSleigh() {
   if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
   root.add(trailMesh);
 
-  // 5. Quỹ đạo bay lượn 3D mượt mà: từ cực quang đáp xuống lướt ngay trên nền tuyết phía trước quả cầu rồi vút lên bầu trời trăng
-  const flightCurve = new THREE.CatmullRomCurve3(
+  // 5. Hai quỹ đạo bay: Quỹ đạo bầu trời trăng cực quang gốc + Chuyến bay đáp lướt mặt tuyết mượt mà
+  const skyCurve = new THREE.CatmullRomCurve3(
     [
-      new THREE.Vector3(-14.5, 5.4, -15.5),
-      new THREE.Vector3(-7.6, 3.6, -8.0),
-      new THREE.Vector3(-5.5, 0.95, -0.8),
-      new THREE.Vector3(-4.2, -0.78, 3.7),
-      new THREE.Vector3(0.0, -1.05, 5.5),
-      new THREE.Vector3(4.3, -0.72, 3.6),
-      new THREE.Vector3(5.6, 1.35, -1.4),
-      new THREE.Vector3(7.4, 4.5, -9.2),
-      new THREE.Vector3(15.5, 7.2, -17.5)
+      new THREE.Vector3(-15, 5.1, -17),
+      new THREE.Vector3(-5.2, 6.0, -13),
+      new THREE.Vector3(0.5, 6.5, -7.2),
+      new THREE.Vector3(6.2, 6.1, -11),
+      new THREE.Vector3(16, 7.6, -18)
     ],
     false,
     'centripetal',
     0.5
   );
 
+  const snowLandingCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-14.5, 4.4, -10.5),
+      new THREE.Vector3(-7.6, 1.5, 0.2),
+      new THREE.Vector3(-4.2, -0.78, 4.2),
+      new THREE.Vector3(-2.0, -1.06, 5.3),
+      new THREE.Vector3(0.0, -1.08, 5.5),
+      new THREE.Vector3(2.2, -1.04, 5.2),
+      new THREE.Vector3(4.8, -0.52, 3.8),
+      new THREE.Vector3(8.2, 2.3, -2.6),
+      new THREE.Vector3(15.5, 6.6, -14.5)
+    ],
+    false,
+    'centripetal',
+    0.5
+  );
+
+  let passMode = 'sky'; // Luân phiên: 'sky' (gốc) <-> 'landing' (đáp lướt mặt tuyết)
   let flying = true;
   let flightT = 0.08;
   let cooldown = 0;
@@ -294,22 +308,25 @@ export function buildSantaSleigh() {
     },
     update(dt, elapsed) {
       if (flying) {
-        // Bay chậm nhẹ êm ái hơn khi lướt sát mặt tuyết phía trước quả cầu
-        const skimFactor = Math.exp(-Math.pow((flightT - 0.5) * 4.5, 2));
-        const speed = 0.068 - skimFactor * 0.018;
+        const activeCurve = passMode === 'landing' ? snowLandingCurve : skyCurve;
+        const baseSpeed = passMode === 'landing' ? 0.062 : 0.072;
+        const skimFactor =
+          passMode === 'landing' ? Math.exp(-Math.pow((flightT - 0.5) * 4.2, 2)) : 0;
+        const speed = baseSpeed - skimFactor * 0.016;
         flightT += dt * speed;
         if (flightT >= 1.0) {
           flying = false;
           rig.visible = false;
-          cooldown = 7.5;
+          cooldown = 5.0;
+          passMode = passMode === 'sky' ? 'landing' : 'sky';
         } else {
           rig.visible = true;
-          flightCurve.getPointAt(flightT, posTmp);
-          flightCurve.getTangentAt(flightT, tanNow);
-          flightCurve.getTangentAt(Math.min(1, flightT + 0.03), tanNext);
+          activeCurve.getPointAt(flightT, posTmp);
+          activeCurve.getTangentAt(flightT, tanNow);
+          activeCurve.getTangentAt(Math.min(1, flightT + 0.03), tanNext);
 
-          const fadeIn = Math.min(1, flightT / 0.06);
-          const fadeOut = Math.min(1, (1 - flightT) / 0.06);
+          const fadeIn = Math.min(1, flightT / 0.05);
+          const fadeOut = Math.min(1, (1 - flightT) / 0.05);
           const smoothScale = 0.46 * Math.min(fadeIn, fadeOut);
           rig.scale.setScalar(Math.max(0.02, smoothScale));
 
@@ -317,9 +334,10 @@ export function buildSantaSleigh() {
           lookTmp.copy(posTmp).add(tanNow);
           rig.lookAt(lookTmp);
 
-          // Nghiêng cánh mượt theo độ cong tiếp tuyến ngang (không bị giật ở cuối quỹ đạo)
+          // Nghiêng cánh nhẹ theo độ cong tiếp tuyến ngang
           const crossY = tanNow.z * tanNext.x - tanNow.x * tanNext.z;
-          const targetBank = Math.max(-0.34, Math.min(0.34, crossY * 3.8));
+          const maxBank = passMode === 'landing' ? 0.28 : 0.14;
+          const targetBank = Math.max(-maxBank, Math.min(maxBank, crossY * 3.2));
           bankAngle += (targetBank - bankAngle) * Math.min(1, dt * 4.5);
           rig.rotateZ(bankAngle);
 
@@ -335,11 +353,11 @@ export function buildSantaSleigh() {
             d.legs[3].rotation.x = -Math.sin(gallop + 0.6) * 0.65;
           }
 
-          // Rải bụi sao cực quang + bụi tuyết trắng tung lên khi bay sát mặt tuyết
+          // Rải bụi sao cực quang + bụi tuyết trắng khi chuyến bay đáp lướt mặt tuyết
           spawnAccum += dt;
           if (spawnAccum >= 0.038) {
             spawnAccum = 0;
-            const isLowSnowSkim = posTmp.y < 0.25;
+            const isLowSnowSkim = passMode === 'landing' && posTmp.y < -0.25;
             if (isLowSnowSkim) {
               spawnParticle(
                 posTmp.x + (Math.random() - 0.5) * 0.42,
@@ -371,6 +389,7 @@ export function buildSantaSleigh() {
         if (cooldown <= 0) {
           flying = true;
           flightT = 0;
+          bankAngle = 0;
         }
       }
 
