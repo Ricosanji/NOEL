@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { getMiniGameByLanternId } from '../games/registry.js';
 import { getInviteRoomFromUrl } from '../net/RealtimeClient.js';
+import { AchievementsModal } from './AchievementsModal.js';
 import { AdventModal } from './AdventModal.js';
 import { GameHUD } from './GameHUD.js';
 import { Haptics } from './Haptics.js';
@@ -79,6 +80,9 @@ export class UIManager {
       },
       onOpenFeature: (feat) => {
         this.handleFeatureOpen(feat);
+      },
+      onOpenMastery: () => {
+        this.handleFeatureOpen('mastery');
       }
     });
     this.hubHud.mount();
@@ -98,6 +102,20 @@ export class UIManager {
         onOpenCard: () => this.launchFeatureScene('feature:card'),
         onOpenTree: () => this.launchFeatureScene('feature:tree'),
         onLaunchGame: (lanternId) => this.launchMiniGame(lanternId, 1),
+        onClose: () => {
+          this.activeModal = null;
+        }
+      });
+      this.activeModal.open();
+      return;
+    }
+
+    if (feat === 'mastery') {
+      if (this.activeModal) this.activeModal.close(false);
+      this.activeModal = new AchievementsModal(this.root, {
+        storage: this.storage,
+        audio: this.audio,
+        onPlayGame: (lanternId, level) => this.launchMiniGame(lanternId, level),
         onClose: () => {
           this.activeModal = null;
         }
@@ -259,6 +277,15 @@ export class UIManager {
           ? 'Cơn bão tuyết pha lê đang cuộn xoáy...'
           : 'Gọi cơn bão tuyết mùa đông...'
       );
+    }
+  }
+
+  handleSantaTap() {
+    Haptics.lantern();
+    if (this.sfx) this.sfx.playSkiBoost();
+    if (this.audio) this.audio.playBlizzardSwell();
+    if (this.hubHud) {
+      this.hubHud.showToast('Ông Già Noel vừa rắc bụi sao chúc điều ước hai ta thành hiện thực!');
     }
   }
 

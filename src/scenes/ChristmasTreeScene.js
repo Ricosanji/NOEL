@@ -97,6 +97,9 @@ export class ChristmasTreeScene extends BaseScene {
   }
 
   async init() {
+    if (this.context.engine && this.context.engine.envMap) {
+      this.scene.environment = this.context.engine.envMap;
+    }
     this._setupLights();
     this._buildSkyAndAurora();
     this._buildTreeStructure();

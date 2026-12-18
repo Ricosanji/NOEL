@@ -7,6 +7,7 @@ import { createCandleFlameMaterial } from '../shaders/candleFlameShader.js';
 import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { CurlWindField, DifficultyDirector } from '../utils/gameAlgorithms.js';
 import { clamp, damp } from '../utils/math.js';
 
 const LEVEL_CONFIGS = {
@@ -82,6 +83,8 @@ export class AuroraCandleGame extends BaseScene {
     this.icicleSpawnTimer = 1.2;
 
     this.windActive = false;
+    this.curlWind = new CurlWindField(this.level * 2.4);
+    this.director = new DifficultyDirector();
     this.windDir = 1;
     this.windTimer = 3.8;
     this.windDuration = 0;
@@ -494,7 +497,10 @@ export class AuroraCandleGame extends BaseScene {
       }
     }
 
-    const windPush = this.windActive ? this.windDir * this.cfg.windForce : 0;
+    const eddy = this.curlWind.sample(this.flamePos.x * 0.4, this.flamePos.y * 0.2, elapsed);
+    const windPush = this.windActive
+      ? this.windDir * this.cfg.windForce + eddy.vx * (0.4 + this.level * 0.18)
+      : eddy.vx * 0.18;
     const targetVx = steerInput * 3.6 + windPush;
     this.flameVelX = damp(this.flameVelX, targetVx, 7.0, dt);
     this.flamePos.x = clamp(this.flamePos.x + this.flameVelX * dt, -2.15, 2.15);
@@ -530,6 +536,7 @@ export class AuroraCandleGame extends BaseScene {
       ) {
         this.invulnTimer = 1.05;
         this.vitality = clamp(this.vitality - 0.3, 0, 1);
+        this.director.recordMistake();
         Haptics.medium();
         if (this.sfx) this.sfx.playError();
         if (this.hud) this.hud.showToast('Chạm mảnh băng! Sức ấm giảm mạnh', true);
@@ -554,7 +561,8 @@ export class AuroraCandleGame extends BaseScene {
       if (this.flamePos.distanceTo(l.group.position) < 0.92) {
         l.lit = true;
         this.litCount += 1;
-        this.vitality = clamp(this.vitality + 0.24, 0, 1);
+        this.director.recordSuccess();
+        this.vitality = clamp(this.vitality + 0.24 * this.director.getMultiplier(), 0, 1);
         l.coreMat.color.set('#ffd988');
         l.coreMat.emissive.set('#ffaa38');
         l.coreMat.emissiveIntensity = 3.2;

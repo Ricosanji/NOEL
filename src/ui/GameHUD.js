@@ -14,6 +14,9 @@ export class GameHUD {
 
     this.el = null;
     this.toastTimer = null;
+    this.vignetteTimer = null;
+    this.vignetteEl = null;
+    this.calloutLayer = null;
     this.modalEl = null;
   }
 
@@ -68,6 +71,8 @@ export class GameHUD {
         </div>
       </header>
 
+      <div class="hud-vignette-pulse" data-role="vignette-pulse"></div>
+      <div class="hud-callout-layer" data-role="callout-layer"></div>
       <div class="game-toast glass-panel" data-role="toast"></div>
 
       <div class="game-custom-slot" data-role="custom-slot"></div>
@@ -78,6 +83,8 @@ export class GameHUD {
     this.titleEl = this.el.querySelector('[data-role="title"]');
     this.metaEl = this.el.querySelector('[data-role="meta"]');
     this.toastEl = this.el.querySelector('[data-role="toast"]');
+    this.vignetteEl = this.el.querySelector('[data-role="vignette-pulse"]');
+    this.calloutLayer = this.el.querySelector('[data-role="callout-layer"]');
     this.customSlot = this.el.querySelector('[data-role="custom-slot"]');
     this.muteBtn = this.el.querySelector('[data-action="toggle-mute"]');
 
@@ -156,6 +163,58 @@ export class GameHUD {
     this.toastTimer = window.setTimeout(() => {
       gsap.to(this.toastEl, { opacity: 0, y: -10, duration: 0.35, ease: 'power2.in' });
     }, 2200);
+  }
+
+  /**
+   * Hiển thị chữ phản hồi tức thời bay nhẹ lên (PERFECT, GRAZE, COMBO...).
+   */
+  spawnCallout(text, tone = 'gold') {
+    if (!this.calloutLayer) return;
+    while (this.calloutLayer.children.length >= 4) {
+      this.calloutLayer.removeChild(this.calloutLayer.firstChild);
+    }
+
+    const node = document.createElement('div');
+    node.className = `hud-floating-callout tone-${tone}`;
+    node.textContent = text;
+    this.calloutLayer.appendChild(node);
+
+    gsap.fromTo(
+      node,
+      { opacity: 0, y: 18, scale: 0.86 },
+      {
+        opacity: 1,
+        y: -18,
+        scale: 1,
+        duration: 0.28,
+        ease: 'back.out(1.6)',
+        onComplete: () => {
+          gsap.to(node, {
+            opacity: 0,
+            y: -46,
+            duration: 0.45,
+            ease: 'power2.in',
+            onComplete: () => {
+              if (node.parentNode) node.parentNode.removeChild(node);
+            }
+          });
+        }
+      }
+    );
+  }
+
+  /**
+   * Nhá nhẹ viền màn hình khi trúng đòn hoặc bật chế độ Fever.
+   */
+  pulseScreenEdge(tone = 'danger') {
+    if (!this.vignetteEl) return;
+    if (this.vignetteTimer) window.clearTimeout(this.vignetteTimer);
+
+    this.vignetteEl.className = `hud-vignette-pulse tone-${tone}`;
+    this.vignetteEl.style.opacity = '1';
+    this.vignetteTimer = window.setTimeout(() => {
+      if (this.vignetteEl) this.vignetteEl.style.opacity = '0';
+    }, 280);
   }
 
   showTutorial({ badge = 'HƯỚNG DẪN', title, steps = [], ctaLabel = 'Bắt đầu ngay', onStart }) {
@@ -337,6 +396,10 @@ export class GameHUD {
     if (this.toastTimer) {
       window.clearTimeout(this.toastTimer);
       this.toastTimer = null;
+    }
+    if (this.vignetteTimer) {
+      window.clearTimeout(this.vignetteTimer);
+      this.vignetteTimer = null;
     }
     if (this.el && this.el.parentNode) {
       this.el.parentNode.removeChild(this.el);

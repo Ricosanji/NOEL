@@ -2,7 +2,43 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createIceLakeMaterial } from '../shaders/iceLakeShader.js';
 import { createSnowGlobeGlassMaterial } from '../shaders/snowGlobeGlassShader.js';
+import { normalizeNameForStars } from './constellationBuilder.js';
 import { createPRNG, smoothstep } from './math.js';
+
+function createNameplateTexture(nameText) {
+  const w = 512;
+  const h = 96;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+
+  const grad = ctx.createLinearGradient(0, 0, w, h);
+  grad.addColorStop(0, '#7d5b24');
+  grad.addColorStop(0.28, '#e8c474');
+  grad.addColorStop(0.5, '#fff0c2');
+  grad.addColorStop(0.75, '#cfa04c');
+  grad.addColorStop(1, '#6f4e1c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(42, 26, 8, 0.75)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
+
+  ctx.fillStyle = '#231606';
+  ctx.font = '600 18px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('AURORA NOËL', w * 0.5, h * 0.34);
+
+  ctx.font = 'italic 700 26px Georgia, serif';
+  ctx.fillText(`✦ ${nameText} ✦`, w * 0.5, h * 0.68);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
 
 function createSoftGlowTexture() {
   const size = 64;
@@ -86,6 +122,21 @@ export function buildSnowGlobeVillage() {
     pineSnow: new THREE.MeshStandardMaterial({
       color: '#eaf3ff',
       roughness: 0.76
+    }),
+    crimson: new THREE.MeshStandardMaterial({
+      color: '#b8293d',
+      roughness: 0.65
+    }),
+    carrot: new THREE.MeshStandardMaterial({
+      color: '#f27c24',
+      roughness: 0.6
+    }),
+    icicle: new THREE.MeshStandardMaterial({
+      color: '#c9e8ff',
+      roughness: 0.15,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.78
     })
   };
 
@@ -120,6 +171,20 @@ export function buildSnowGlobeVillage() {
     ring.position.y = rc.y;
     root.add(ring);
   });
+
+  // Bảng đồng ánh kim khắc tên người thương ở mặt trước đế quả cầu
+  const plateTex = createNameplateTexture(normalizeNameForStars(CONFIG.NAME));
+  const plateMat = new THREE.MeshStandardMaterial({
+    map: plateTex,
+    roughness: 0.28,
+    metalness: 0.78
+  });
+  const plateMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.48, 3.55, 0.42, 32, 1, true, -0.44, 0.88),
+    plateMat
+  );
+  plateMesh.position.y = -0.82;
+  root.add(plateMesh);
 
   // 2. Địa hình tuyết bên trong quả cầu (có hõm hồ băng ở phía trước)
   const terrainRadius = 3.92;
@@ -195,19 +260,49 @@ export function buildSnowGlobeVillage() {
     roof.position.y = h + roofHeight * 0.42;
     chalet.add(roof);
 
-    // Cửa sổ phát sáng vàng ấm áp
-    const winGeo = new THREE.PlaneGeometry(w * 0.24, h * 0.34);
-    const winFront = new THREE.Mesh(winGeo, materials.windowGlow);
-    winFront.position.set(-w * 0.18, h * 0.52, d * 0.505);
-    chalet.add(winFront);
+    // Cửa sổ phát sáng vàng ấm áp kèm khung chữ thập
+    const winGeo = new THREE.PlaneGeometry(w * 0.24, h * 0.32);
+    const winPositions = [-w * 0.22, w * 0.22];
+    const mullionVGeo = new THREE.BoxGeometry(0.016, h * 0.33, 0.015);
+    const mullionHGeo = new THREE.BoxGeometry(w * 0.25, 0.016, 0.015);
 
-    const winFront2 = new THREE.Mesh(winGeo, materials.windowGlow);
-    winFront2.position.set(w * 0.18, h * 0.52, d * 0.505);
-    chalet.add(winFront2);
+    winPositions.forEach((wx) => {
+      const win = new THREE.Mesh(winGeo, materials.windowGlow);
+      win.position.set(wx, h * 0.58, d * 0.505);
+      chalet.add(win);
+
+      const mv = new THREE.Mesh(mullionVGeo, materials.timber);
+      mv.position.set(wx, h * 0.58, d * 0.512);
+      const mh = new THREE.Mesh(mullionHGeo, materials.timber);
+      mh.position.set(wx, h * 0.58, d * 0.512);
+      chalet.add(mv, mh);
+    });
+
+    // Cửa gỗ chính & tay nắm đồng
+    const door = new THREE.Mesh(
+      new THREE.BoxGeometry(w * 0.22, h * 0.46, 0.03),
+      materials.timber
+    );
+    door.position.set(0, h * 0.23, d * 0.505);
+    const knob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.016, 6, 6),
+      materials.pedestalGold
+    );
+    knob.position.set(w * 0.06, h * 0.24, d * 0.525);
+    chalet.add(door, knob);
+
+    // Nhũ băng pha lê treo dưới mái trước
+    const icicleGeo = new THREE.ConeGeometry(0.018, 0.075, 5);
+    icicleGeo.rotateX(Math.PI);
+    for (let k = -2; k <= 2; k += 1) {
+      const ic = new THREE.Mesh(icicleGeo, materials.icicle);
+      ic.position.set(k * w * 0.2, h - 0.01, d * 0.56);
+      chalet.add(ic);
+    }
 
     const winSide = new THREE.Mesh(winGeo, materials.windowGlow);
     winSide.rotation.y = Math.PI / 2;
-    winSide.position.set(w * 0.505, h * 0.52, 0);
+    winSide.position.set(w * 0.505, h * 0.54, 0);
     chalet.add(winSide);
 
     if (hasChimney) {
@@ -260,6 +355,102 @@ export function buildSnowGlobeVillage() {
   finialStar.position.y = 1.94;
   chapel.add(finialStar);
   villageGroup.add(chapel);
+
+  // Cối xay gió Giáng Sinh xoay nhẹ trên sườn đồi phía đông
+  const windmill = new THREE.Group();
+  const wmX = 1.62;
+  const wmZ = -1.28;
+  windmill.position.set(wmX, getTerrainHeight(wmX, wmZ) - 0.03, wmZ);
+  windmill.rotation.y = -0.48;
+
+  const wmTower = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.24, 0.88, 8),
+    materials.stone
+  );
+  wmTower.position.y = 0.44;
+  windmill.add(wmTower);
+
+  const wmRoof = new THREE.Mesh(
+    new THREE.ConeGeometry(0.24, 0.32, 8),
+    materials.chaletRoofSnow
+  );
+  wmRoof.position.y = 1.02;
+  windmill.add(wmRoof);
+
+  const wmWin = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.14), materials.windowGlow);
+  wmWin.position.set(0, 0.42, 0.205);
+  windmill.add(wmWin);
+
+  const windmillHub = new THREE.Group();
+  windmillHub.position.set(0, 0.78, 0.2);
+  const hubCap = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), materials.pedestalGold);
+  windmillHub.add(hubCap);
+
+  const bladeGeo = new THREE.BoxGeometry(0.05, 0.44, 0.015);
+  const bladeTrimGeo = new THREE.BoxGeometry(0.08, 0.34, 0.01);
+  for (let b = 0; b < 4; b += 1) {
+    const arm = new THREE.Group();
+    arm.rotation.z = (b * Math.PI) / 2;
+    const spar = new THREE.Mesh(bladeGeo, materials.timber);
+    spar.position.y = 0.24;
+    const sail = new THREE.Mesh(bladeTrimGeo, materials.chaletRoofSnow);
+    sail.position.set(0.04, 0.27, 0.008);
+    arm.add(spar, sail);
+    windmillHub.add(arm);
+  }
+  windmill.add(windmillHub);
+  villageGroup.add(windmill);
+
+  // Hai người tuyết dễ thương bên bờ hồ băng
+  const createSnowman = (sx, sz, rotY) => {
+    const sm = new THREE.Group();
+    sm.position.set(sx, getTerrainHeight(sx, sz) - 0.02, sz);
+    sm.rotation.y = rotY;
+
+    const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), materials.chaletRoofSnow);
+    b1.position.y = 0.09;
+    const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 10), materials.chaletRoofSnow);
+    b2.position.y = 0.23;
+    const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 10), materials.chaletRoofSnow);
+    b3.position.y = 0.34;
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.016, 6, 12), materials.crimson);
+    scarf.rotation.x = Math.PI / 2;
+    scarf.position.y = 0.29;
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.055, 6), materials.carrot);
+    nose.rotation.x = Math.PI / 2;
+    nose.position.set(0, 0.34, 0.072);
+    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.012, 10), materials.pedestalDark);
+    hatBrim.position.y = 0.39;
+    const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.044, 0.07, 10), materials.pedestalDark);
+    hatTop.position.y = 0.43;
+
+    sm.add(b1, b2, b3, scarf, nose, hatBrim, hatTop);
+    villageGroup.add(sm);
+  };
+  createSnowman(-1.12, 0.92, 0.65);
+  createSnowman(0.95, 1.38, -0.55);
+
+  // Hai người trượt băng lướt vòng số 8 trên mặt hồ băng
+  const skaters = [];
+  const skaterDefs = [
+    { coatColor: '#365b9c', phase: 0, speed: 0.55 },
+    { coatColor: '#a6344c', phase: Math.PI, speed: 0.55 }
+  ];
+  skaterDefs.forEach((sd) => {
+    const sk = new THREE.Group();
+    const coat = new THREE.Mesh(
+      new THREE.ConeGeometry(0.055, 0.16, 8),
+      new THREE.MeshStandardMaterial({ color: sd.coatColor, roughness: 0.6 })
+    );
+    coat.position.y = 0.1;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), materials.chaletRoofSnow);
+    head.position.y = 0.21;
+    const lanternTiny = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), materials.windowGlow);
+    lanternTiny.position.set(0.045, 0.12, 0.045);
+    sk.add(coat, head, lanternTiny);
+    root.add(sk);
+    skaters.push({ group: sk, phase: sd.phase, speed: sd.speed });
+  });
 
   // Cầu đá & gỗ nhỏ bắc qua vịnh hồ băng
   const bridge = new THREE.Group();
@@ -458,8 +649,26 @@ export function buildSnowGlobeVillage() {
     lanternHitTargets,
     iceLakeMat,
     glassMat,
+    update(dt, elapsed) {
+      windmillHub.rotation.z = elapsed * 0.85;
+      finialStar.rotation.y = elapsed * 0.9;
+
+      // Hai người trượt băng lượn vòng số 8 dịu dàng trên mặt hồ (0.05, 0.65)
+      for (let i = 0; i < skaters.length; i += 1) {
+        const s = skaters[i];
+        const a = elapsed * s.speed + s.phase;
+        const x = 0.05 + Math.sin(a) * 0.88;
+        const z = 0.65 + Math.sin(a * 2.0) * 0.44;
+        const dx = Math.cos(a) * 0.88 * s.speed;
+        const dz = Math.cos(a * 2.0) * 0.88 * s.speed;
+        s.group.position.set(x, 0.06, z);
+        s.group.rotation.y = Math.atan2(dx, dz);
+        s.group.rotation.z = Math.sin(a * 2.0) * 0.08;
+      }
+    },
     dispose() {
       glowTex.dispose();
+      plateTex.dispose();
       root.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {

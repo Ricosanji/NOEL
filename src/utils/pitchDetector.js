@@ -1,8 +1,9 @@
+import { KalmanPitchTracker } from './advancedLogic.js';
 import { clamp, damp } from './math.js';
 
 /**
- * Nhận diện cao độ giọng ngân nga theo thời gian thực bằng thuật toán Autocorrelation.
- * Ánh xạ tần số mượt mà sang 4 làn pha lê (0: Trầm, 1: Trung trầm, 2: Trung cao, 3: Cao).
+ * Nhận diện cao độ giọng ngân nga theo thời gian thực bằng thuật toán Autocorrelation
+ * kết hợp bộ lọc Kalman 1D + Median 5 mẫu để giữ cao độ ổn định mượt mà.
  */
 export class PitchDetector {
   constructor(sensors) {
@@ -13,6 +14,7 @@ export class PitchDetector {
     this.analyser = null;
     this.buffer = new Float32Array(2048);
 
+    this.tracker = new KalmanPitchTracker();
     this.pitchHz = 0;
     this.smoothHz = 0;
     this.confidence = 0;
@@ -131,17 +133,18 @@ export class PitchDetector {
     this.confidence = conf;
 
     if (freq > 80 && freq < 950) {
-      this.pitchHz = freq;
-      this.smoothHz = this.smoothHz > 0 ? damp(this.smoothHz, freq, 14, dt) : freq;
+      const filtered = this.tracker.update(freq, conf, dt);
+      this.pitchHz = filtered > 0 ? filtered : freq;
+      this.smoothHz = this.pitchHz;
       const midi = 69 + 12 * Math.log2(this.smoothHz / 440);
 
       // Mở rộng nhẹ dải âm nếu người chơi hát cao/thấp hơn mặc định
       if (midi < this.minMidi) this.minMidi = damp(this.minMidi, midi, 1.5, dt);
       if (midi > this.maxMidi) this.maxMidi = damp(this.maxMidi, midi, 1.5, dt);
 
-      const norm = clamp((midi - this.minMidi) / Math.max(8, this.maxMidi - this.minMidi), 0, 0.999);
-      this.activeLane = Math.floor(norm * 4);
+      this.activeLane = this.tracker.getStableLane(this.minMidi, this.maxMidi);
     } else {
+      this.tracker.update(0, 0, dt);
       this.pitchHz = 0;
       this.activeLane = -1;
     }
@@ -157,6 +160,7 @@ export class PitchDetector {
 
   dispose() {
     this.active = false;
+    this.tracker.reset();
     if (this.ownStream) {
       this.ownStream.getTracks().forEach((t) => t.stop());
       this.ownStream = null;

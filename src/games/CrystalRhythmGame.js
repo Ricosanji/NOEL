@@ -48,6 +48,8 @@ export class CrystalRhythmGame extends BaseScene {
     this.perfectCount = 0;
     this.goodCount = 0;
     this.missCount = 0;
+    this.feverCharge = 0;
+    this.feverTimer = 0;
 
     this.auroraMat = null;
     this.starMat = null;
@@ -200,6 +202,13 @@ export class CrystalRhythmGame extends BaseScene {
           </div>
         </div>
 
+        <div class="rhythm-fever-wrap glass-panel">
+          <span class="rhythm-fever-label" data-role="fever-lbl">CỰC QUANG 0%</span>
+          <div class="rhythm-fever-track">
+            <div class="rhythm-fever-fill" data-role="fever-fill"></div>
+          </div>
+        </div>
+
         <div class="rhythm-lanes-pad">
           ${LANE_LABELS.map(
             (lbl, i) => `
@@ -316,15 +325,32 @@ export class CrystalRhythmGame extends BaseScene {
     bestNote.mesh.visible = false;
 
     const isPerfect = bestDiff <= (isAutoMic ? 0.095 : 0.075);
+    const mult = this.feverTimer > 0 ? 2 : 1;
     if (isPerfect) {
       this.perfectCount += 1;
-      this.score += 300 + this.combo * 15;
+      this.score += (300 + this.combo * 15) * mult;
     } else {
       this.goodCount += 1;
-      this.score += 160 + this.combo * 8;
+      this.score += (160 + this.combo * 8) * mult;
     }
     this.combo += 1;
     this.maxCombo = Math.max(this.maxCombo, this.combo);
+
+    if (this.feverTimer <= 0) {
+      this.feverCharge = clamp(this.feverCharge + (isPerfect ? 12 : 7), 0, 100);
+      if (this.feverCharge >= 100) {
+        this.feverTimer = 7.0;
+        Haptics.lantern();
+        if (this.hud) {
+          this.hud.pulseScreenEdge('gold');
+          this.hud.spawnCallout('AURORA FEVER ×2!', 'gold');
+        }
+      } else if (this.hud && (isPerfect || this.combo % 5 === 0)) {
+        this.hud.spawnCallout(isPerfect ? 'PERFECT!' : 'GOOD', isPerfect ? 'mint' : 'gold');
+      }
+    } else if (this.hud && isPerfect) {
+      this.hud.spawnCallout(`FEVER ×2 · ${this.combo}`, 'gold');
+    }
 
     this.synth.playLaneHit(lane, isPerfect);
     if (isAutoMic) Haptics.light();
@@ -365,21 +391,26 @@ export class CrystalRhythmGame extends BaseScene {
     if (this.starMat) this.starMat.uniforms.uTime.value = elapsed;
     if (this.auroraMat) {
       this.auroraMat.uniforms.uTime.value = elapsed;
-      this.auroraMat.uniforms.uBreath.value = clamp(this.combo * 0.04, 0, 1.0);
+      const feverBoost = this.feverTimer > 0 ? 0.55 : 0.0;
+      this.auroraMat.uniforms.uBreath.value = clamp(this.combo * 0.04 + feverBoost, 0, 1.25);
     }
 
     // Phản hồi 4 vòng chạm & tia sáng làn
     for (let i = 0; i < 4; i += 1) {
       const r = this.receptors[i];
       r.flash = damp(r.flash, 0, 12.0, dt);
-      r.mat.emissiveIntensity = 0.7 + r.flash * 3.0;
+      r.mat.emissiveIntensity = (this.feverTimer > 0 ? 1.4 : 0.7) + r.flash * 3.0;
       r.mesh.scale.setScalar(1.0 + r.flash * 0.25);
-      this.laneBeams[i].opacity = 0.05 + r.flash * 0.22;
+      this.laneBeams[i].opacity = (this.feverTimer > 0 ? 0.14 : 0.05) + r.flash * 0.22;
     }
 
     if (this.phase !== 'playing') return;
 
     this.songTime += dt;
+    if (this.feverTimer > 0) {
+      this.feverTimer = Math.max(0, this.feverTimer - dt);
+      this.feverCharge = (this.feverTimer / 7.0) * 100;
+    }
 
     // Cập nhật nhận diện cao độ Mic nếu đang bật
     let micLane = -1;
@@ -416,6 +447,10 @@ export class CrystalRhythmGame extends BaseScene {
         n.mesh.visible = false;
         this.missCount += 1;
         this.combo = 0;
+        if (this.feverTimer <= 0) {
+          this.feverCharge = Math.max(0, this.feverCharge - 8);
+        }
+        if (this.hud) this.hud.spawnCallout('MISS', 'danger');
         continue;
       }
 
@@ -454,6 +489,18 @@ export class CrystalRhythmGame extends BaseScene {
         }
         if (accEl) {
           accEl.textContent = `Chính xác: ${accPct}%`;
+        }
+        const feverFill = slot.querySelector('[data-role="fever-fill"]');
+        const feverLbl = slot.querySelector('[data-role="fever-lbl"]');
+        if (feverFill) {
+          feverFill.style.width = `${Math.round(this.feverCharge)}%`;
+          feverFill.classList.toggle('is-fever', this.feverTimer > 0);
+        }
+        if (feverLbl) {
+          feverLbl.textContent =
+            this.feverTimer > 0
+              ? `FEVER ×2 · ${this.feverTimer.toFixed(1)}s`
+              : `CỰC QUANG ${Math.round(this.feverCharge)}%`;
         }
       }
     }

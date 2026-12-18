@@ -3,6 +3,8 @@ import './styles/games.css';
 import './styles/games_extra.css';
 import './styles/keepsakes.css';
 import './styles/cinema.css';
+import './styles/luxury_ui.css';
+import './styles/detail_ui.css';
 import { AudioManager } from './audio/AudioManager.js';
 import { BossSFX } from './audio/bossSounds.js';
 import { CinemaSFX } from './audio/cinemaSounds.js';
@@ -26,6 +28,7 @@ import { PopupCardScene } from './scenes/PopupCardScene.js';
 import { VoiceGiftScene } from './scenes/VoiceGiftScene.js';
 import { CinematicTransition } from './ui/CinematicTransition.js';
 import { dismissBootLoader } from './ui/LoadingScreen.js';
+import { TouchSparkles } from './ui/TouchSparkles.js';
 import { UIManager } from './ui/UIManager.js';
 import { SensorManager } from './utils/sensors.js';
 
@@ -45,6 +48,8 @@ function bootstrap() {
   const bossSfx = new BossSFX();
   const cinemaSfx = new CinemaSFX();
   const transition = new CinematicTransition({ qualityManager, cinemaSfx });
+  const touchSparkles = new TouchSparkles(qualityManager);
+  touchSparkles.mount();
   const sensors = new SensorManager();
   sensors.attachPointerTarget(canvas);
 
@@ -101,7 +106,8 @@ function bootstrap() {
         onLanternSelect: (lanternId) => ui.handleLanternSelect(lanternId),
         onBlizzard: (fromShake) => ui.handleBlizzardNotice(fromShake),
         onMoonCharge: (progress) => ui.handleMoonCharge(progress),
-        onMoonEasterEgg: () => ui.handleMoonEasterEgg()
+        onMoonEasterEgg: () => ui.handleMoonEasterEgg(),
+        onSantaTap: () => ui.handleSantaTap()
       })
   );
 

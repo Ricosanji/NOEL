@@ -131,6 +131,11 @@ export class StorageService {
     return (this.state.gameScores && this.state.gameScores[gameId]) || { levels: {}, bestStars: 0 };
   }
 
+  getTotalStars() {
+    if (!this.state.gameScores || typeof this.state.gameScores !== 'object') return 0;
+    return Object.values(this.state.gameScores).reduce((sum, g) => sum + (g.bestStars || 0), 0);
+  }
+
   incrementBlizzard() {
     this.state.blizzardCount = (this.state.blizzardCount || 0) + 1;
     this.save();

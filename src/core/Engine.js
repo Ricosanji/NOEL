@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { CinematicPostShader } from '../shaders/cinematicPostShader.js';
+import { createNordicEnvMap } from '../utils/envMapGenerator.js';
 import { damp } from '../utils/math.js';
 
 /**
@@ -35,6 +36,7 @@ export class Engine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.08;
+    this.envMap = createNordicEnvMap(this.renderer);
 
     const settings = this.qualityManager.getSettings();
     const initialDpr = Math.min(window.devicePixelRatio || 1, settings.maxPixelRatio, 2);
@@ -76,6 +78,7 @@ export class Engine {
     this.cinematicPass = new ShaderPass(CinematicPostShader);
     this.cinematicPass.uniforms.uResolution.value.set(this.width, this.height);
     this.cinematicPass.uniforms.uDofStrength.value = settings.dofStrength;
+    this.cinematicPass.uniforms.uSharpness.value = settings.sharpness ?? 0.28;
     this.cinematicPass.uniforms.uGrainAmount.value = settings.grainAmount;
     this.composer.addPass(this.cinematicPass);
 
@@ -115,6 +118,7 @@ export class Engine {
     this.bloomPass.threshold = settings.bloomThreshold;
 
     this.cinematicPass.uniforms.uDofStrength.value = settings.dofStrength;
+    this.cinematicPass.uniforms.uSharpness.value = settings.sharpness ?? 0.28;
     this.cinematicPass.uniforms.uGrainAmount.value = settings.grainAmount;
 
     if (this.activeSceneHandler && typeof this.activeSceneHandler.onQualityChange === 'function') {
@@ -221,6 +225,7 @@ export class Engine {
       window.visualViewport.removeEventListener('resize', this._onResize);
     }
     if (this._unsubQuality) this._unsubQuality();
+    if (this.envMap) this.envMap.dispose();
     this.composer.dispose();
     this.renderer.dispose();
   }

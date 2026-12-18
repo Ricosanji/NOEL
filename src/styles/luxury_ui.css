@@ -1,0 +1,122 @@
+/* =========================================================
+   AURORA NOËL – FROSTED CRYSTAL LUXURY UI OVERHAUL
+   ========================================================= */
+
+.glass-panel {
+  background: linear-gradient(
+    158deg,
+    rgba(22, 32, 64, 0.72) 0%,
+    rgba(9, 14, 32, 0.64) 48%,
+    rgba(5, 8, 20, 0.8) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  border: 1px solid rgba(242, 212, 146, 0.36);
+  box-shadow:
+    0 20px 54px rgba(1, 3, 12, 0.72),
+    0 1px 0 rgba(255, 249, 228, 0.14) inset,
+    0 -1px 0 rgba(120, 175, 255, 0.08) inset;
+}
+
+.btn-gold {
+  overflow: hidden;
+  border: 1px solid rgba(250, 224, 158, 0.65);
+  background: linear-gradient(
+    138deg,
+    rgba(246, 212, 138, 0.3) 0%,
+    rgba(192, 145, 68, 0.18) 50%,
+    rgba(16, 24, 52, 0.82) 100%
+  );
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.52),
+    0 0 28px rgba(242, 206, 130, 0.24),
+    inset 0 1px 0 rgba(255, 248, 224, 0.48);
+}
+
+.btn-gold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 25%,
+    rgba(255, 246, 216, 0.24) 50%,
+    transparent 75%
+  );
+  transform: translateX(-110%);
+  animation: btnGoldSweep 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes btnGoldSweep {
+  0%, 55% { transform: translateX(-110%); }
+  85%, 100% { transform: translateX(110%); }
+}
+
+.icon-btn {
+  box-shadow:
+    0 10px 28px rgba(2, 5, 16, 0.58),
+    inset 0 1px 0 rgba(255, 246, 220, 0.26);
+}
+
+.icon-btn:hover,
+.icon-btn.is-active {
+  border-color: rgba(250, 224, 158, 0.72);
+  box-shadow:
+    0 0 24px rgba(242, 206, 130, 0.36),
+    inset 0 1px 0 rgba(255, 248, 224, 0.38);
+}
+
+.celestial-badge {
+  border-radius: 20px;
+  padding: 8px 16px;
+}
+
+.celestial-badge-title {
+  text-shadow: 0 2px 12px rgba(246, 212, 138, 0.28);
+}
+
+.lantern-dock {
+  border-radius: 28px;
+  padding: 10px 14px;
+}
+
+.lantern-orb {
+  box-shadow:
+    0 0 14px rgba(232, 199, 129, 0.24),
+    inset 0 1px 2px rgba(255, 250, 232, 0.45);
+}
+
+.lantern-pearl-btn.is-visited .lantern-orb {
+  box-shadow:
+    0 0 18px rgba(250, 214, 130, 0.68),
+    inset 0 1px 2px rgba(255, 252, 240, 0.6);
+}
+
+.lantern-drawer,
+.keepsakes-sheet {
+  border-top: 1px solid rgba(250, 224, 158, 0.48);
+  box-shadow:
+    0 -22px 60px rgba(1, 3, 12, 0.84),
+    inset 0 1px 0 rgba(255, 248, 226, 0.28);
+}
+
+.game-header-center,
+.frost-dock,
+.candle-bars,
+.ski-status-strip,
+.boss-hp-card,
+.sync-meta-strip,
+.rhythm-top-strip {
+  box-shadow:
+    0 14px 38px rgba(2, 4, 14, 0.62),
+    inset 0 1px 0 rgba(255, 246, 220, 0.2);
+}
+
+.star-total-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffe39b;
+  font-weight: 500;
+}

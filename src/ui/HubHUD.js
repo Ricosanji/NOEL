@@ -21,7 +21,17 @@ function formatShortDate(isoDate) {
 export class HubHUD {
   constructor(
     root,
-    { storage, audio, qualityManager, onToggleSky, onBlizzard, onSelectLantern, onPlayGame, onOpenFeature }
+    {
+      storage,
+      audio,
+      qualityManager,
+      onToggleSky,
+      onBlizzard,
+      onSelectLantern,
+      onPlayGame,
+      onOpenFeature,
+      onOpenMastery
+    }
   ) {
     this.root = root;
     this.storage = storage;
@@ -32,6 +42,7 @@ export class HubHUD {
     this.onSelectLantern = onSelectLantern;
     this.onPlayGame = onPlayGame;
     this.onOpenFeature = onOpenFeature;
+    this.onOpenMastery = onOpenMastery;
 
     this.el = null;
     this.skyInspect = false;
@@ -44,16 +55,32 @@ export class HubHUD {
   mount() {
     const dateLabel = formatShortDate(CONFIG.ANNIVERSARY_DATE);
     const nameStars = normalizeNameForStars(CONFIG.NAME);
+    const totalStars = this.storage && this.storage.getTotalStars ? this.storage.getTotalStars() : 0;
+    const starPct = Math.min(100, Math.round((totalStars / 18) * 100));
+    const state = this.storage ? this.storage.getState() : {};
+    const adventOpened = Array.isArray(state.openedAdventDays) ? state.openedAdventDays.length : 0;
+    const quizSolved = Boolean(state.quizSolved);
     const isMuted = this.audio ? this.audio.isMuted() : false;
 
     this.el = document.createElement('div');
     this.el.className = 'hub-hud';
     this.el.innerHTML = `
       <header class="hud-top">
-        <div class="celestial-badge glass-panel">
-          <span class="celestial-badge-title">Bầu Trời ${dateLabel}</span>
+        <button
+          type="button"
+          class="celestial-badge glass-panel celestial-badge-btn"
+          data-action="open-mastery"
+          aria-label="Mở bảng hành trình kỷ niệm và huy hiệu"
+        >
+          <span class="celestial-badge-row">
+            <span class="celestial-badge-title">Bầu Trời ${dateLabel} · <span class="star-total-pill">★ ${totalStars}/18</span></span>
+            <span class="celestial-badge-cta">Hành trình ›</span>
+          </span>
           <span class="celestial-badge-sub">Chòm sao ${nameStars} · ${CONFIG.LOCATION.label}</span>
-        </div>
+          <span class="celestial-progress-track">
+            <span class="celestial-progress-fill" style="width:${starPct}%;"></span>
+          </span>
+        </button>
 
         <div class="hud-top-actions">
           <button
@@ -220,28 +247,39 @@ export class HubHUD {
 
         <div class="keepsake-grid">
           <button type="button" class="keepsake-tile" data-feature="advent">
+            <span class="keepsake-micro-tag ${adventOpened > 0 ? 'is-complete' : ''}">${adventOpened}/24 ô</span>
             <span class="keepsake-tile-title">Lịch Advent 24 Ngày</span>
             <span class="keepsake-tile-sub">Mở quà theo ngày thật &amp; đếm ngược 24/12</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="tree">
+            <span class="keepsake-micro-tag">${CONFIG.PHOTOS.length} ảnh 3D</span>
             <span class="keepsake-tile-title">Cây Thông Ảnh 3D</span>
             <span class="keepsake-tile-sub">Chạm quả châu phóng to ảnh kỷ niệm</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="card">
+            <span class="keepsake-micro-tag">Pop-up 3D</span>
             <span class="keepsake-tile-title">Thiệp Sách Pop-Up</span>
             <span class="keepsake-tile-sub">Chữ viết tay &amp; lưu thiệp thành ảnh</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="voice">
+            <span class="keepsake-micro-tag">Sóng cực quang</span>
             <span class="keepsake-tile-title">Hộp Quà Giọng Nói</span>
             <span class="keepsake-tile-sub">Giữ tay mở quà, sóng âm cực quang</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="quiz">
+            <span class="keepsake-micro-tag ${quizSolved ? 'is-complete' : ''}">${quizSolved ? 'Đã mở bí mật' : '3 câu hỏi'}</span>
             <span class="keepsake-tile-title">Câu Đố Tình Yêu</span>
             <span class="keepsake-tile-sub">Trả lời 3 câu hỏi mở quà bí mật</span>
           </button>
-          <button type="button" class="keepsake-tile" data-feature="finale">
-            <span class="keepsake-tile-title">Màn Kết Bầu Trời</span>
-            <span class="keepsake-tile-sub">Trái tim hóa chòm sao của hai ta</span>
+          <button type="button" class="keepsake-tile" data-feature="mastery">
+            <span class="keepsake-micro-tag is-complete">★ ${totalStars}/18</span>
+            <span class="keepsake-tile-title">Hành Trình &amp; Huy Hiệu</span>
+            <span class="keepsake-tile-sub">Xem xếp hạng, huy hiệu &amp; tiến độ sao</span>
+          </button>
+          <button type="button" class="keepsake-tile" data-feature="finale" style="grid-column:span 2;">
+            <span class="keepsake-micro-tag">✦ Màn kết</span>
+            <span class="keepsake-tile-title">Màn Kết Bầu Trời Của Hai Ta</span>
+            <span class="keepsake-tile-sub">Trái tim hóa chòm sao bay lên bầu trời kỷ niệm</span>
           </button>
         </div>
 
@@ -271,6 +309,15 @@ export class HubHUD {
     this.drawer = this.el.querySelector('[data-role="drawer"]');
     this.keepsakesSheet = this.el.querySelector('[data-role="keepsakes-sheet"]');
     this.moonChargeEl = this.el.querySelector('[data-role="moon-charge"]');
+
+    const masteryBtn = this.el.querySelector('[data-action="open-mastery"]');
+    if (masteryBtn) {
+      masteryBtn.addEventListener('click', () => {
+        Haptics.light();
+        if (this.audio) this.audio.playTap();
+        if (typeof this.onOpenMastery === 'function') this.onOpenMastery();
+      });
+    }
 
     const keepsakesBtn = this.el.querySelector('[data-action="open-keepsakes"]');
     if (keepsakesBtn) {
@@ -487,7 +534,10 @@ export class HubHUD {
       if (levelGrid) {
         levelGrid.innerHTML = preview.levels
           .map((lv) => {
-            const stars = prog.levels?.[String(lv.level)]?.stars || 0;
+            const lvData = prog.levels?.[String(lv.level)] || {};
+            const stars = lvData.stars || 0;
+            const bestScore = lvData.score || 0;
+            const rankTag = lvData.rank ? `${lvData.rank} · ` : '';
             const starsHtml = [1, 2, 3]
               .map((n) => `<span class="${n <= stars ? 'is-earned' : ''}">★</span>`)
               .join('');
@@ -500,6 +550,7 @@ export class HubHUD {
                 <span class="level-pill-title">${lv.label}</span>
                 <span class="level-pill-sub">${lv.sub}</span>
                 <span class="level-pill-stars">${starsHtml}</span>
+                ${bestScore > 0 ? `<span class="level-pill-meta">${rankTag}${bestScore}đ</span>` : ''}
               </button>
             `;
           })

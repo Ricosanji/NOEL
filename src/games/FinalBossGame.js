@@ -7,6 +7,8 @@ import { createBossAuraMaterial } from '../shaders/bossAuraShader.js';
 import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { BossTacticalAI } from '../utils/advancedLogic.js';
+import { DanmakuPatterns } from '../utils/gameAlgorithms.js';
 import { clamp, damp } from '../utils/math.js';
 
 const LEVEL_CONFIGS = {
@@ -41,11 +43,19 @@ export class FinalBossGame extends BaseScene {
     this.patternAngle = 0;
 
     this.playerPos = new THREE.Vector2(0, -2.35);
+    this.playerPrevPos = new THREE.Vector2(0, -2.35);
+    this.playerVel = new THREE.Vector2(0, 0);
     this.playerHearts = this.cfg.hearts;
     this.invulnTimer = 0;
     this.boltTimer = 0;
     this.hitsTaken = 0;
     this.elapsedPlay = 0;
+    this.ai = new BossTacticalAI();
+    this.laserMesh = null;
+    this.laserMat = null;
+    this.novaWave = null;
+    this.novaWaveMat = null;
+    this.novaProgress = -1;
 
     // Touch drag state
     this.dragging = false;
@@ -179,7 +189,7 @@ export class FinalBossGame extends BaseScene {
       this._dummy.updateMatrix();
       this.bulletMesh.setMatrixAt(i, this._dummy.matrix);
       this.bulletMesh.setColorAt(i, this._colorTmp.set('#9be3ff'));
-      this.bullets.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, size: 1 });
+      this.bullets.push({ active: false, x: 0, y: 0, vx: 0, vy: 0, size: 1, grazed: false });
     }
     this.bulletMesh.instanceMatrix.needsUpdate = true;
     if (this.bulletMesh.instanceColor) this.bulletMesh.instanceColor.needsUpdate = true;
@@ -216,6 +226,31 @@ export class FinalBossGame extends BaseScene {
     this.fwMesh.instanceMatrix.needsUpdate = true;
     if (this.fwMesh.instanceColor) this.fwMesh.instanceColor.needsUpdate = true;
     this.scene.add(this.fwMesh);
+
+    // Tia Laser Cực Quang cảnh báo của Boss
+    const laserGeo = new THREE.PlaneGeometry(14, 0.22);
+    laserGeo.translate(7, 0, 0);
+    this.laserMat = new THREE.MeshBasicMaterial({
+      color: '#6ef0c8',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    this.laserMesh = new THREE.Mesh(laserGeo, this.laserMat);
+    this.laserMesh.visible = false;
+    this.scene.add(this.laserMesh);
+
+    // Sóng xung kích Tinh Tú Phản Công của người chơi
+    this.novaWaveMat = new THREE.MeshBasicMaterial({
+      color: '#ffe39b',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false
+    });
+    this.novaWave = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.07, 8, 40), this.novaWaveMat);
+    this.novaWave.visible = false;
+    this.scene.add(this.novaWave);
   }
 
   _mountCustomHud() {
@@ -238,12 +273,32 @@ export class FinalBossGame extends BaseScene {
           </div>
         </div>
 
-        <div class="boss-bottom-strip glass-panel">
-          <div class="ski-hearts" data-role="player-hearts"></div>
-          <span>Kéo ngón tay hoặc nghiêng máy để né đạn</span>
+        <div class="boss-bottom-strip glass-panel" style="flex-direction:column;align-items:stretch;gap:7px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div class="ski-hearts" data-role="player-hearts"></div>
+            <span style="font-size:0.68rem;">Kéo ngón tay né · Lướt sát đạn nạp Tinh Tú</span>
+          </div>
+          <div class="boss-nova-row">
+            <div class="boss-nova-meter">
+              <div class="sync-timing-head">
+                <span>Năng lượng Tinh Tú (Graze)</span>
+                <span data-role="nova-pct">0%</span>
+              </div>
+              <div class="rhythm-fever-track">
+                <div class="rhythm-fever-fill" data-role="nova-fill"></div>
+              </div>
+            </div>
+            <button type="button" class="boss-nova-btn" data-action="trigger-nova">
+              ✦ Tinh Tú Bùng Nổ
+            </button>
+          </div>
         </div>
       </div>
     `);
+    const novaBtn = this.hud.getCustomSlotElement()?.querySelector('[data-action="trigger-nova"]');
+    if (novaBtn) {
+      novaBtn.addEventListener('click', () => this._triggerNovaBlast());
+    }
     this._refreshHud();
   }
 
@@ -273,6 +328,31 @@ export class FinalBossGame extends BaseScene {
     if (e.code === 'ArrowRight' || e.code === 'KeyD') this.keys.right = true;
     if (e.code === 'ArrowUp' || e.code === 'KeyW') this.keys.up = true;
     if (e.code === 'ArrowDown' || e.code === 'KeyS') this.keys.down = true;
+    if (e.code === 'Space') this._triggerNovaBlast();
+  }
+
+  _triggerNovaBlast() {
+    if (this.phase !== 'playing' || !this.ai.consumeNova()) return;
+    Haptics.lantern();
+    if (this.bossSfx) this.bossSfx.playBossPhaseShift();
+    this._clearBulletsNear(0, 0, 12.0);
+    this.bossHp = Math.max(0, this.bossHp - 28);
+    this.bossDamageFlash = 1.0;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.9);
+    this.novaProgress = 0;
+    if (this.novaWave) {
+      this.novaWave.visible = true;
+      this.novaWave.position.set(this.playerPos.x, this.playerPos.y, 0.1);
+      this.novaWave.scale.setScalar(0.2);
+      this.novaWaveMat.opacity = 0.95;
+    }
+    if (this.hud) {
+      this.hud.pulseScreenEdge('gold');
+      this.hud.spawnCallout('TINH TÚ BÙNG NỔ! -28 HP', 'gold');
+    }
+    if (this.bossHp <= 0) {
+      this._triggerBossDefeatFireworks();
+    }
   }
 
   _onKeyUp(e) {
@@ -315,6 +395,7 @@ export class FinalBossGame extends BaseScene {
         b.vx = vx;
         b.vy = vy;
         b.size = size;
+        b.grazed = false;
         this.bulletMesh.setColorAt(i, this._colorTmp.set(hexColor));
         if (this.bulletMesh.instanceColor) this.bulletMesh.instanceColor.needsUpdate = true;
         return;
@@ -326,34 +407,50 @@ export class FinalBossGame extends BaseScene {
     const bx = this.bossPos.x;
     const by = this.bossPos.y;
     const spd = this.cfg.bulletSpeed;
-    this.patternAngle += 0.38;
+    this.patternAngle += 0.42;
+    const emit = (x, y, vx, vy, col, sz) => this._spawnBullet(x, y, vx, vy, col, sz);
 
     if (this.bossStage === 0) {
-      // Giai đoạn 1: Bông tuyết 6 cánh dịu mắt
-      const count = 18;
-      for (let i = 0; i < count; i += 1) {
-        const a = (i / count) * Math.PI * 2 + this.patternAngle;
-        const flakeMod = 0.78 + 0.25 * Math.cos(6 * (a - this.patternAngle));
-        const col = i % 3 === 0 ? '#eef8ff' : '#8ce0ff';
-        this._spawnBullet(bx, by, Math.cos(a) * spd * flakeMod, Math.sin(a) * spd * flakeMod, col, 0.95);
+      // Giai đoạn 1: Bông tuyết fractal 6 cánh + vòng cung dẫn hướng
+      DanmakuPatterns.emitSnowflakeFractal(bx, by, this.patternAngle, spd, emit);
+      if (Math.floor(this.patternAngle * 2.5) % 2 === 0) {
+        DanmakuPatterns.emitAimedCorridor(bx, by, this.playerPos.x, this.playerPos.y, spd * 0.92, emit);
       }
     } else if (this.bossStage === 1) {
-      // Giai đoạn 2: Đóa hoa bóng đêm 5 cánh (rose curve)
-      const count = 20;
-      for (let i = 0; i < count; i += 1) {
-        const a = (i / count) * Math.PI * 2 - this.patternAngle * 1.15;
-        const roseMod = 0.72 + 0.36 * Math.abs(Math.cos(2.5 * (a + this.patternAngle)));
-        const col = i % 2 === 0 ? '#d8b4ff' : '#ffe6f8';
-        this._spawnBullet(bx, by, Math.cos(a) * spd * 1.05 * roseMod, Math.sin(a) * spd * 1.05 * roseMod, col, 1.05);
+      // Giai đoạn 2: Xoắn ốc Fibonacci + đón đầu vận tốc người chơi
+      DanmakuPatterns.emitFibonacciSpiral(bx, by, this.patternAngle, spd * 1.05, 16, emit);
+      const leadAng = this.ai.solveInterceptAngle(
+        bx,
+        by,
+        this.playerPos.x,
+        this.playerPos.y,
+        this.playerVel.x,
+        this.playerVel.y,
+        spd
+      );
+      for (let k = -1; k <= 1; k += 1) {
+        const a = leadAng + k * 0.22;
+        emit(bx, by, Math.cos(a) * spd * 1.02, Math.sin(a) * spd * 1.02, '#ffe094', 1.1);
+      }
+      if (Math.floor(this.patternAngle * 2) % 2 === 0) {
+        DanmakuPatterns.emitLissajousFlower(bx, by, -this.patternAngle * 0.8, spd * 0.95, emit);
       }
     } else {
-      // Giai đoạn 3: Xoáy hoa cực quang kết hợp vòng tuyết
-      const count = 24;
-      for (let i = 0; i < count; i += 1) {
-        const a = (i / count) * Math.PI * 2 + this.patternAngle * 1.45;
-        const wave = 0.75 + 0.32 * Math.sin(4 * a + this.patternAngle);
-        const col = i % 3 === 0 ? '#ffe08e' : i % 3 === 1 ? '#6ef0c8' : '#b79eff';
-        this._spawnBullet(bx, by, Math.cos(a) * spd * 1.12 * wave, Math.sin(a) * spd * 1.12 * wave, col, 1.0);
+      // Giai đoạn 3: Hoa cực quang Lissajous + bông tuyết fractal + rãnh đón đầu chiến thuật
+      DanmakuPatterns.emitLissajousFlower(bx, by, this.patternAngle * 1.2, spd * 1.08, emit);
+      DanmakuPatterns.emitSnowflakeFractal(bx, by, -this.patternAngle, spd * 0.94, emit);
+      const leadAng = this.ai.solveInterceptAngle(
+        bx,
+        by,
+        this.playerPos.x,
+        this.playerPos.y,
+        this.playerVel.x,
+        this.playerVel.y,
+        spd * 1.06
+      );
+      for (let k = -1; k <= 1; k += 1) {
+        const a = leadAng + k * 0.18;
+        emit(bx, by, Math.cos(a) * spd * 1.08, Math.sin(a) * spd * 1.08, '#ff9ec6', 1.08);
       }
     }
   }
@@ -484,6 +581,9 @@ export class FinalBossGame extends BaseScene {
     const hpFill = slot.querySelector('[data-role="boss-hp-fill"]');
     const phaseEl = slot.querySelector('[data-role="boss-phase"]');
     const heartsEl = slot.querySelector('[data-role="player-hearts"]');
+    const novaPctEl = slot.querySelector('[data-role="nova-pct"]');
+    const novaFillEl = slot.querySelector('[data-role="nova-fill"]');
+    const novaBtn = slot.querySelector('[data-action="trigger-nova"]');
 
     const pct = clamp((this.bossHp / this.cfg.bossMaxHp) * 100, 0, 100);
     if (hpFill) hpFill.style.width = `${pct}%`;
@@ -492,6 +592,15 @@ export class FinalBossGame extends BaseScene {
       heartsEl.innerHTML = Array.from({ length: this.cfg.hearts }, (_, i) =>
         `<span class="ski-heart ${i >= this.playerHearts ? 'is-lost' : ''}">♥</span>`
       ).join('');
+    }
+    const charge = Math.round(this.ai.grazeCharge);
+    if (novaPctEl) novaPctEl.textContent = `${charge}%`;
+    if (novaFillEl) {
+      novaFillEl.style.width = `${charge}%`;
+      novaFillEl.classList.toggle('is-fever', charge >= 100);
+    }
+    if (novaBtn) {
+      novaBtn.classList.toggle('is-ready', charge >= 100);
     }
   }
 
@@ -556,7 +665,8 @@ export class FinalBossGame extends BaseScene {
     this.bossPos.y = 2.65 + Math.cos(elapsed * 1.4) * 0.25;
     this.bossGroup.position.copy(this.bossPos);
 
-    // 2. Di chuyển người chơi (Phím + Gyro hỗ trợ + Kéo tay)
+    // 2. Di chuyển người chơi (Phím + Gyro hỗ trợ + Kéo tay) + tính vận tốc đón đầu
+    this.playerPrevPos.copy(this.playerPos);
     const keyX = (this.keys.right ? 1 : 0) - (this.keys.left ? 1 : 0);
     const keyY = (this.keys.up ? 1 : 0) - (this.keys.down ? 1 : 0);
     if (keyX !== 0 || keyY !== 0) {
@@ -565,6 +675,21 @@ export class FinalBossGame extends BaseScene {
     } else if (!this.dragging && this.context.sensors && this.context.sensors.motionEnabled) {
       const p = this.context.sensors.getParallax();
       this.playerPos.x = clamp(this.playerPos.x + p.x * 2.6 * dt, -2.55, 2.55);
+    }
+    const safeDt = Math.max(0.008, dt);
+    this.playerVel.set(
+      (this.playerPos.x - this.playerPrevPos.x) / safeDt,
+      (this.playerPos.y - this.playerPrevPos.y) / safeDt
+    );
+
+    if (this.novaProgress >= 0 && this.novaWave) {
+      this.novaProgress += dt * 2.1;
+      this.novaWave.scale.setScalar(0.4 + this.novaProgress * 7.5);
+      this.novaWaveMat.opacity = Math.max(0, 1.0 - this.novaProgress);
+      if (this.novaProgress >= 1.0) {
+        this.novaProgress = -1;
+        this.novaWave.visible = false;
+      }
     }
 
     if (this.invulnTimer > 0) this.invulnTimer -= dt;
@@ -626,7 +751,50 @@ export class FinalBossGame extends BaseScene {
     }
     this.boltMesh.instanceMatrix.needsUpdate = true;
 
-    // 4. Boss bắn mẫu đạn bông tuyết / hoa
+    // 4. Boss bắn mẫu đạn bông tuyết / hoa & Laser Cực Quang cảnh báo ở Giai đoạn 2–3
+    const laserInfo = this.ai.updateLaser(
+      dt,
+      this.bossStage,
+      this.bossPos.x,
+      this.bossPos.y,
+      this.playerPos.x,
+      this.playerPos.y
+    );
+    if (this.laserMesh) {
+      if (laserInfo.state === 'telegraph') {
+        this.laserMesh.visible = true;
+        this.laserMesh.position.set(laserInfo.originX, laserInfo.originY, -0.05);
+        this.laserMesh.rotation.z = laserInfo.angle;
+        this.laserMesh.scale.set(1, 0.25, 1);
+        this.laserMat.color.set('#ffe088');
+        this.laserMat.opacity = 0.28 + Math.sin(elapsed * 26) * 0.16;
+      } else if (laserInfo.state === 'firing') {
+        this.laserMesh.visible = true;
+        this.laserMesh.position.set(laserInfo.originX, laserInfo.originY, 0.02);
+        this.laserMesh.rotation.z = laserInfo.angle;
+        this.laserMesh.scale.set(1, 1.65, 1);
+        this.laserMat.color.set('#6ef0c8');
+        this.laserMat.opacity = 0.88;
+        if (this.invulnTimer <= 0 && this.ai.checkLaserHit(this.playerPos.x, this.playerPos.y, 0.25)) {
+          this.invulnTimer = 1.25;
+          this.playerHearts -= 1;
+          this.hitsTaken += 1;
+          Haptics.blizzard();
+          if (this.bossSfx) this.bossSfx.playPlayerGrazed();
+          if (this.hud) {
+            this.hud.pulseScreenEdge('danger');
+            this.hud.showToast('Trúng tia Laser Cực Quang!', true);
+          }
+          if (this.playerHearts <= 0) {
+            this._triggerLose();
+            return;
+          }
+        }
+      } else {
+        this.laserMesh.visible = false;
+      }
+    }
+
     this.fireTimer -= dt;
     if (this.fireTimer <= 0) {
       this.fireTimer = this.cfg.fireRate;
@@ -649,22 +817,32 @@ export class FinalBossGame extends BaseScene {
 
       if (b.x < -4.2 || b.x > 4.2 || b.y < -4.8 || b.y > 5.0) {
         b.active = false;
-      } else if (
-        this.invulnTimer <= 0 &&
-        Math.hypot(b.x - this.playerPos.x, b.y - this.playerPos.y) < 0.185
-      ) {
-        b.active = false;
-        this.invulnTimer = 1.2;
-        this.playerHearts -= 1;
-        this.hitsTaken += 1;
-        this._clearBulletsNear(this.playerPos.x, this.playerPos.y, 1.55);
-        Haptics.blizzard();
-        if (this.bossSfx) this.bossSfx.playPlayerGrazed();
-        if (this.hud) this.hud.showToast('Trúng đạn! Khiên ánh sáng bảo vệ 1.2s', true);
+      } else {
+        const dist = Math.hypot(b.x - this.playerPos.x, b.y - this.playerPos.y);
+        if (this.invulnTimer <= 0 && dist < 0.185) {
+          b.active = false;
+          this.invulnTimer = 1.2;
+          this.playerHearts -= 1;
+          this.hitsTaken += 1;
+          this._clearBulletsNear(this.playerPos.x, this.playerPos.y, 1.55);
+          Haptics.blizzard();
+          if (this.bossSfx) this.bossSfx.playPlayerGrazed();
+          if (this.hud) {
+            this.hud.pulseScreenEdge('danger');
+            this.hud.showToast('Trúng đạn! Khiên ánh sáng bảo vệ 1.2s', true);
+          }
 
-        if (this.playerHearts <= 0) {
-          this._triggerLose();
-          return;
+          if (this.playerHearts <= 0) {
+            this._triggerLose();
+            return;
+          }
+        } else if (!b.grazed && dist >= 0.185 && dist < 0.52) {
+          b.grazed = true;
+          const prevReady = this.ai.canTriggerNova();
+          const nextCharge = this.ai.addGraze(7);
+          if (!prevReady && nextCharge >= 100 && this.hud) {
+            this.hud.spawnCallout('TINH TÚ SẴN SÀNG! (Space)', 'gold');
+          }
         }
       }
 

@@ -7,6 +7,7 @@ import { createAuroraMaterial } from '../shaders/auroraShader.js';
 import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { SyncHeartbeatSequencer } from '../utils/advancedLogic.js';
 import { clamp, damp } from '../utils/math.js';
 
 const LEVEL_CONFIGS = {
@@ -62,7 +63,9 @@ export class SyncTouchGame extends BaseScene {
     this.misses = 0;
     this.deltas = [];
 
-    // AI companion timing
+    // AI companion & Polyrhythm sequencer
+    this.sequencer = new SyncHeartbeatSequencer(this.level, this.cfg.beatInterval);
+    this.stepPattern = { period: 1.55, patternType: 'single', label: 'Nhịp Đơn' };
     this.stepTimer = 0;
     this.aiTargetTime = 1.4;
     this.aiTapped = false;
@@ -193,6 +196,16 @@ export class SyncTouchGame extends BaseScene {
           <span data-role="sync-mode-lbl">Chế độ: Đang chọn</span>
           <span data-role="sync-progress">0 / ${this.cfg.chainSteps} nhịp</span>
           <span data-role="sync-miss">Lệch: 0/${this.cfg.maxMisses}</span>
+        </div>
+        <div class="sync-timing-card glass-panel">
+          <div class="sync-timing-head">
+            <span data-role="sync-pattern-lbl">Kiểu: Nhịp Đơn</span>
+            <span data-role="timing-last">Độ lệch: -- ms</span>
+          </div>
+          <div class="sync-timing-bar">
+            <div class="sync-timing-zone"></div>
+            <div class="sync-timing-needle" data-role="timing-needle"></div>
+          </div>
         </div>
         <button type="button" class="sync-touch-pad" data-role="sync-tap-pad">
           <span data-role="pad-title">Chạm Để Đồng Bộ</span>
@@ -355,6 +368,7 @@ export class SyncTouchGame extends BaseScene {
         if (level) {
           this.level = clamp(Number(level) || this.level, 1, 3);
           this.cfg = LEVEL_CONFIGS[this.level];
+          this.sequencer = new SyncHeartbeatSequencer(this.level, this.cfg.beatInterval);
         }
         this._closeLobby();
         this.mode = 'online';
@@ -408,7 +422,8 @@ export class SyncTouchGame extends BaseScene {
 
   _prepareAiStep() {
     this.stepTimer = 0;
-    this.aiTargetTime = this.phase === 'ignite' ? 1.55 : this.cfg.beatInterval;
+    this.stepPattern = this.sequencer.nextStep(this.phase === 'ignite' ? 0 : this.currentStep);
+    this.aiTargetTime = this.phase === 'ignite' ? 1.55 : this.stepPattern.period;
     this.aiTapped = false;
     this.playerTapped = false;
     this.stepResolved = false;
@@ -440,20 +455,41 @@ export class SyncTouchGame extends BaseScene {
   _evaluateAiPair() {
     if (!this.playerTapped || !this.aiTapped || this.stepResolved) return;
     this.stepResolved = true;
-    const deltaMs = Math.abs(this.playerTapTimestamp - this.aiTapTimestamp);
-    if (deltaMs <= 300) {
-      this._onStepSuccess(Math.round(deltaMs));
+    const evalRes = this.sequencer.evaluateSignedOffset(
+      this.playerTapTimestamp,
+      this.aiTapTimestamp
+    );
+    this._updateTimingNeedle(evalRes.signedMs, evalRes.normalizedPos, evalRes.grade);
+    if (evalRes.absMs <= 300) {
+      this._onStepSuccess(evalRes.absMs, evalRes.grade);
     } else {
-      this._onStepMissed(`Lệch ${Math.round(deltaMs)}ms (> 300ms)`);
+      this._onStepMissed(`Lệch ${evalRes.absMs}ms (> 300ms)`);
     }
   }
 
-  _onStepSuccess(deltaMs) {
+  _updateTimingNeedle(signedMs, normalizedPos, grade = '') {
+    const slot = this.hud?.getCustomSlotElement();
+    if (!slot) return;
+    const needle = slot.querySelector('[data-role="timing-needle"]');
+    const lastEl = slot.querySelector('[data-role="timing-last"]');
+    if (needle) {
+      needle.style.left = `${clamp(50 + normalizedPos * 46, 4, 96)}%`;
+    }
+    if (lastEl) {
+      const sign = signedMs > 0 ? '+' : '';
+      lastEl.textContent = `${grade ? `${grade} · ` : ''}${sign}${signedMs} ms`;
+    }
+  }
+
+  _onStepSuccess(deltaMs, grade = 'CHUẨN NHỊP') {
     this.stepResolved = true;
     this.deltas.push(deltaMs);
     Haptics.lantern();
 
     if (this.sfx) this.sfx.playStarConnect(this.currentStep);
+    if (this.hud) {
+      this.hud.spawnCallout(`${grade} (${deltaMs}ms)`, deltaMs <= 70 ? 'gold' : 'mint');
+    }
 
     if (this.phase === 'ignite') {
       this.phase = 'chain';
@@ -592,6 +628,10 @@ export class SyncTouchGame extends BaseScene {
         this.mode === 'ai'
           ? 'Canh lúc vòng sáng chạm đèn lồng & tim phải lóe sáng!'
           : 'Cùng chạm với người kia trong khoảng 300ms';
+    }
+    const patLbl = slot.querySelector('[data-role="sync-pattern-lbl"]');
+    if (patLbl) {
+      patLbl.textContent = `Kiểu: ${this.stepPattern?.label || 'Nhịp Đơn'}`;
     }
   }
 

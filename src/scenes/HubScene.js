@@ -11,6 +11,7 @@ import { createVolumetricFogMaterial } from '../shaders/volumetricFogShader.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
 import { buildNameConstellation } from '../utils/constellationBuilder.js';
 import { createPRNG, damp } from '../utils/math.js';
+import { buildSantaSleigh } from '../utils/santaSleighBuilder.js';
 import { buildSnowGlobeVillage } from '../utils/villageBuilder.js';
 import { BaseScene } from './BaseScene.js';
 
@@ -52,6 +53,16 @@ export class HubScene extends BaseScene {
     this.onBlizzardCallback = context.onBlizzard || null;
     this.onMoonEasterEggCallback = context.onMoonEasterEgg || null;
     this.onMoonChargeCallback = context.onMoonCharge || null;
+    this.onSantaTapCallback = context.onSantaTap || null;
+
+    this.santaSleigh = null;
+    this.smokeMesh = null;
+    this.smokePuffs = [];
+    this.skyLanternsMesh = null;
+    this.skyLanternData = [];
+    this.godRayTex = null;
+    this.godRays = [];
+    this._dummy = new THREE.Object3D();
 
     this.moonMesh = null;
     this.moonHitMesh = null;
@@ -65,11 +76,17 @@ export class HubScene extends BaseScene {
   }
 
   async init() {
+    if (this.context.engine && this.context.engine.envMap) {
+      this.scene.environment = this.context.engine.envMap;
+    }
     this._setupLighting();
     this._buildAnniversarySky();
     this._buildWinterMoon();
     this._buildAuroraCurtains();
+    this._buildSantaAndGodRays();
     this._buildVillageAndGlobe();
+    this._buildChimneySmoke();
+    this._buildFloatingSkyLanterns();
     this._buildVolumetricFog();
     this._buildThreeLayerSnow();
 
@@ -190,6 +207,126 @@ export class HubScene extends BaseScene {
     moonGroup.add(this.moonHitMesh);
 
     this.scene.add(moonGroup);
+  }
+
+  _buildSantaAndGodRays() {
+    // 1. Ông Già Noel cưỡi tuần lộc 3D bay qua bầu trời đêm
+    this.santaSleigh = buildSantaSleigh();
+    this.scene.add(this.santaSleigh.root);
+
+    // 2. Tia sáng trăng (Moonlight God-Rays) chiếu xiên xuống quả cầu tuyết
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, 'rgba(210, 234, 255, 0.34)');
+    grad.addColorStop(0.55, 'rgba(155, 210, 255, 0.11)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 64, 256);
+    // Làm mềm hai mép ngang
+    ctx.globalCompositeOperation = 'destination-in';
+    const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
+    hGrad.addColorStop(0, 'rgba(0,0,0,0)');
+    hGrad.addColorStop(0.5, 'rgba(0,0,0,1)');
+    hGrad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, 0, 64, 256);
+
+    this.godRayTex = new THREE.CanvasTexture(c);
+    const rayConfigs = [
+      { x: -1.8, y: 3.4, z: -9.5, rotZ: -0.44, w: 3.8, h: 16, op: 0.22 },
+      { x: -0.4, y: 3.1, z: -8.2, rotZ: -0.34, w: 2.6, h: 14, op: 0.16 }
+    ];
+    rayConfigs.forEach((rc) => {
+      const mat = new THREE.MeshBasicMaterial({
+        map: this.godRayTex,
+        transparent: true,
+        opacity: rc.op,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+      const ray = new THREE.Mesh(new THREE.PlaneGeometry(rc.w, rc.h), mat);
+      ray.position.set(rc.x, rc.y, rc.z);
+      ray.rotation.z = rc.rotZ;
+      ray.renderOrder = 3;
+      this.scene.add(ray);
+      this.godRays.push(ray);
+    });
+  }
+
+  _buildChimneySmoke() {
+    const count = 24;
+    const geo = new THREE.SphereGeometry(0.075, 6, 6);
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#dce8f8',
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false
+    });
+    this.smokeMesh = new THREE.InstancedMesh(geo, mat, count);
+    this.smokeMesh.frustumCulled = false;
+
+    const chimneys = [
+      [-1.08, 0.42, -1.0],
+      [-0.36, 0.42, -1.32],
+      [1.14, 0.46, -1.04]
+    ];
+    for (let i = 0; i < count; i += 1) {
+      const origin = chimneys[i % chimneys.length];
+      this.smokePuffs.push({
+        ox: origin[0],
+        oy: origin[1],
+        oz: origin[2],
+        phase: (i / count) * 1.0,
+        swayOffset: i * 0.9
+      });
+      this._dummy.position.set(origin[0], origin[1], origin[2]);
+      this._dummy.updateMatrix();
+      this.smokeMesh.setMatrixAt(i, this._dummy.matrix);
+    }
+    this.smokeMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.smokeMesh);
+  }
+
+  _buildFloatingSkyLanterns() {
+    const count = 14;
+    const geo = new THREE.CylinderGeometry(0.11, 0.08, 0.22, 6);
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.88
+    });
+    this.skyLanternsMesh = new THREE.InstancedMesh(geo, mat, count);
+    this.skyLanternsMesh.frustumCulled = false;
+
+    const palette = ['#ffd48a', '#ffb86c', '#ffe6aa', '#ff9e7d'];
+    const cTmp = new THREE.Color();
+    const prng = createPRNG('sky_lanterns_v2');
+
+    for (let i = 0; i < count; i += 1) {
+      const baseX = (prng() - 0.5) * 26;
+      const baseY = -1.5 + prng() * 11;
+      const baseZ = -14 - prng() * 16;
+      this.skyLanternData.push({
+        baseX,
+        baseY,
+        baseZ,
+        speed: 0.28 + prng() * 0.34,
+        phase: prng() * Math.PI * 2,
+        scale: 0.72 + prng() * 0.65
+      });
+      this._dummy.position.set(baseX, baseY, baseZ);
+      this._dummy.scale.setScalar(0.8);
+      this._dummy.updateMatrix();
+      this.skyLanternsMesh.setMatrixAt(i, this._dummy.matrix);
+      this.skyLanternsMesh.setColorAt(i, cTmp.set(palette[i % palette.length]));
+    }
+    this.skyLanternsMesh.instanceMatrix.needsUpdate = true;
+    if (this.skyLanternsMesh.instanceColor) this.skyLanternsMesh.instanceColor.needsUpdate = true;
+    this.scene.add(this.skyLanternsMesh);
   }
 
   _buildAuroraCurtains() {
@@ -453,6 +590,15 @@ export class HubScene extends BaseScene {
     this.pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    if (this.santaSleigh && this.santaSleigh.hitMesh) {
+      const santaHits = this.raycaster.intersectObject(this.santaSleigh.hitMesh, false);
+      if (santaHits.length > 0 && typeof this.onSantaTapCallback === 'function') {
+        this.onSantaTapCallback();
+        return;
+      }
+    }
+
     const hits = this.raycaster.intersectObjects(this.village.lanternHitTargets, false);
 
     if (hits.length > 0) {
@@ -519,8 +665,11 @@ export class HubScene extends BaseScene {
       u.uBlizzard.value = this.blizzardIntensity;
     }
 
-    // Cập nhật hồ băng, kính cầu & animation 5 đèn lồng
+    // Cập nhật hồ băng, kính cầu, cối xay gió, người trượt băng & 5 đèn lồng
     if (this.village) {
+      if (typeof this.village.update === 'function') {
+        this.village.update(dt, elapsed);
+      }
       this.village.iceLakeMat.uniforms.uTime.value = elapsed;
       this.village.iceLakeMat.uniforms.uAuroraBoost.value = breath + this.blizzardIntensity * 0.4;
       this.village.iceLakeMat.uniforms.uBlizzard.value = this.blizzardIntensity;
@@ -545,6 +694,44 @@ export class HubScene extends BaseScene {
         l.halo.scale.setScalar(damp(l.halo.scale.x, haloScale, 6.0, dt));
         l.haloMat.opacity = isSel ? 0.95 : l.visited ? 0.8 : 0.62;
       }
+    }
+
+    // Cập nhật Ông Già Noel cưỡi tuần lộc, tia trăng và khói ống khói
+    if (this.santaSleigh) {
+      this.santaSleigh.update(dt, elapsed);
+    }
+    for (let i = 0; i < this.godRays.length; i += 1) {
+      this.godRays[i].material.opacity = (i === 0 ? 0.2 : 0.14) + Math.sin(elapsed * 0.7 + i) * 0.04;
+    }
+    if (this.smokeMesh) {
+      for (let i = 0; i < this.smokePuffs.length; i += 1) {
+        const sp = this.smokePuffs[i];
+        const t = (elapsed * 0.28 + sp.phase) % 1.0;
+        const px = sp.ox + Math.sin(elapsed * 1.4 + sp.swayOffset) * 0.12 + t * 0.22;
+        const py = sp.oy + t * 1.45;
+        const pz = sp.oz + Math.cos(elapsed * 1.1 + sp.swayOffset) * 0.08;
+        const sc = 0.55 + t * 1.15;
+        this._dummy.position.set(px, py, pz);
+        this._dummy.scale.setScalar(sc * (1.0 - t * 0.55));
+        this._dummy.updateMatrix();
+        this.smokeMesh.setMatrixAt(i, this._dummy.matrix);
+      }
+      this.smokeMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    if (this.skyLanternsMesh) {
+      for (let i = 0; i < this.skyLanternData.length; i += 1) {
+        const sl = this.skyLanternData[i];
+        const ySpan = 14;
+        const y = ((sl.baseY + elapsed * sl.speed + 4.0) % ySpan) - 2.0;
+        const x = sl.baseX + Math.sin(elapsed * 0.45 + sl.phase) * 0.85;
+        this._dummy.position.set(x, y, sl.baseZ);
+        this._dummy.rotation.set(0.05 * Math.sin(elapsed + sl.phase), elapsed * 0.4 + sl.phase, 0);
+        this._dummy.scale.setScalar(sl.scale);
+        this._dummy.updateMatrix();
+        this.skyLanternsMesh.setMatrixAt(i, this._dummy.matrix);
+      }
+      this.skyLanternsMesh.instanceMatrix.needsUpdate = true;
     }
 
     // Sương thể tích
@@ -647,6 +834,12 @@ export class HubScene extends BaseScene {
     }
     if (this.village) {
       this.village.dispose();
+    }
+    if (this.santaSleigh) {
+      this.santaSleigh.dispose();
+    }
+    if (this.godRayTex) {
+      this.godRayTex.dispose();
     }
     super.dispose();
   }

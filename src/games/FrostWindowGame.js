@@ -7,7 +7,9 @@ import { createFrostWindowMaterial } from '../shaders/frostWindowShader.js';
 import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { SpatialFrostGrid } from '../utils/advancedLogic.js';
 import { normalizeNameForStars } from '../utils/constellationBuilder.js';
+import { CurlWindField } from '../utils/gameAlgorithms.js';
 import { clamp, damp } from '../utils/math.js';
 
 const LEVEL_CONFIGS = {
@@ -102,7 +104,11 @@ export class FrostWindowGame extends BaseScene {
     this.traceLine = null;
     this.tracePositions = [];
 
-    // Crosswind state
+    // Crosswind state (Curl Noise 2D xoáy gió phi tuyến) + Lưới đóng băng bất đẳng hướng
+    this.frostGrid = new SpatialFrostGrid(this.texW, this.texH, this.level);
+    this.crackMeshes = [];
+    this.elapsedPlay = 0;
+    this.curlWind = new CurlWindField(this.level * 1.9);
     this.windDir = 1;
     this.windStrength = 0;
     this.windTimer = this.cfg.windInterval * 0.7;
@@ -352,6 +358,22 @@ export class FrostWindowGame extends BaseScene {
     this.traceLine = new THREE.Line(lineGeo, lineMat);
     this.traceLine.position.z = -0.08;
     this.scene.add(this.traceLine);
+
+    // Tạo đường nứt băng di động 3D ở Mức II–III
+    const crackGeo = new THREE.PlaneGeometry(0.18 * this.paneW, 0.045);
+    for (let i = 0; i < this.frostGrid.cracks.length; i += 1) {
+      const cMat = new THREE.MeshBasicMaterial({
+        color: '#96e6ff',
+        transparent: true,
+        opacity: 0.78,
+        depthWrite: false
+      });
+      const cMesh = new THREE.Mesh(crackGeo, cMat);
+      cMesh.position.z = 0.06;
+      cMesh.renderOrder = 6;
+      this.scene.add(cMesh);
+      this.crackMeshes.push(cMesh);
+    }
   }
 
   _mountCustomHud() {
@@ -484,6 +506,23 @@ export class FrostWindowGame extends BaseScene {
       );
     }
 
+    // Kiểm tra va vào vết nứt sương sắc lạnh ở Mức II–III
+    const crackCheck = this.frostGrid.checkCrackCollision(uv.x, uv.y);
+    if (crackCheck.hit) {
+      this.mistakes += 1;
+      Haptics.blizzard();
+      if (this.sfx) this.sfx.playError();
+      if (this.hud) {
+        this.hud.pulseScreenEdge('danger');
+        this.hud.spawnCallout('VẾT NỨT BĂNG!', 'danger');
+        this.hud.showToast('Chạm phải vết nứt băng sắc lạnh! Né vệt xanh nhé', true);
+      }
+      if (this.mistakes >= this.cfg.maxMistakes) {
+        this._triggerLose('Ô kính rạn vỡ vì chạm quá nhiều vết nứt băng giá.');
+        return;
+      }
+    }
+
     // Kiểm tra chạm ngôi sao
     for (let i = 0; i < this.stars.length; i += 1) {
       const s = this.stars[i];
@@ -500,9 +539,19 @@ export class FrostWindowGame extends BaseScene {
         this.nextStarIdx += 1;
         this._updateTraceLine();
 
+        const { combo, timeBonus } = this.frostGrid.registerStarConnect(this.elapsedPlay);
+        if (timeBonus > 0) {
+          this.timeLeft = Math.min(this.cfg.timeLimit + 10, this.timeLeft + timeBonus);
+        }
+
         Haptics.lantern();
         if (this.sfx) this.sfx.playStarConnect(i);
         if (this.hud) {
+          if (combo >= 2 && timeBonus > 0) {
+            this.hud.spawnCallout(`COMBO x${combo} · +${timeBonus.toFixed(1)}s`, 'gold');
+          } else {
+            this.hud.spawnCallout(`SAO #${this.nextStarIdx}`, 'mint');
+          }
           this.hud.setHeader({
             title: 'Cửa Sổ Sương Giá',
             levelLabel: this.cfg.label,
@@ -629,6 +678,16 @@ export class FrostWindowGame extends BaseScene {
 
     if (this.phase !== 'playing') return;
 
+    this.elapsedPlay += dt;
+    this.frostGrid.updateCracks(dt, elapsed);
+    for (let i = 0; i < this.crackMeshes.length; i += 1) {
+      const c = this.frostGrid.cracks[i];
+      const cm = this.crackMeshes[i];
+      cm.position.set((c.u - 0.5) * this.paneW, (c.v - 0.5) * this.paneH, 0.06);
+      cm.rotation.z = c.angle;
+      cm.material.opacity = c.warmedTimer > 0 ? 0.16 : 0.72 + Math.sin(elapsed * 6.0 + i) * 0.18;
+    }
+
     // Đếm ngược thời gian
     this.timeLeft = Math.max(0, this.timeLeft - dt);
     if (this.timeLeft <= 0) {
@@ -636,27 +695,22 @@ export class FrostWindowGame extends BaseScene {
       return;
     }
 
-    // Sương đóng băng lại từ từ + vệt ấm tan dần
-    const refreezeStep = this.cfg.refreezeRate * 255 * dt;
-    let dirty = false;
-    for (let i = 0; i < this.maskData.length; i += 4) {
-      if (this.maskData[i] < 248) {
-        this.maskData[i] = Math.min(248, this.maskData[i] + refreezeStep);
-        dirty = true;
-      }
-      if (this.maskData[i + 2] > 0) {
-        this.maskData[i + 2] = Math.max(0, this.maskData[i + 2] - 260 * dt);
-        dirty = true;
-      }
-    }
+    // Sương đóng băng bất đẳng hướng (Cellular Automata + Khuếch tán nhiệt)
+    const dirty = this.frostGrid.stepRegrowth(this.maskData, this.cfg.refreezeRate, dt, elapsed);
     if (dirty) this.maskTexture.needsUpdate = true;
 
-    // Gió đông theo chu kỳ (có cảnh báo trước 1.2s)
+    // Gió đông theo chu kỳ (có cảnh báo trước 1.2s + xoáy gió Curl Noise 2D)
     if (this.windDuration > 0) {
       this.windDuration -= dt;
       this.windStrength = damp(this.windStrength, this.cfg.windForce, 5.0, dt);
       if (this.pointerDown) {
-        this.brushUv.x = clamp(this.brushUv.x + this.windDir * this.windStrength * dt * 0.65, 0.02, 0.98);
+        const eddy = this.curlWind.sample(this.brushUv.x, this.brushUv.y, elapsed);
+        this.brushUv.x = clamp(
+          this.brushUv.x + (this.windDir * 0.65 + eddy.vx * 0.55) * this.windStrength * dt,
+          0.02,
+          0.98
+        );
+        this.brushUv.y = clamp(this.brushUv.y + eddy.vy * this.windStrength * 0.38 * dt, 0.02, 0.98);
         this._applyBrushAt(this.brushUv);
       }
     } else {

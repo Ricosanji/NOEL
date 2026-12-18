@@ -10,7 +10,8 @@ export const CinematicPostShader = {
     uFocusRadius: { value: 0.28 },
     uVignetteStrength: { value: 0.42 },
     uGrainAmount: { value: 0.022 },
-    uBlizzardFlash: { value: 0.0 }
+    uBlizzardFlash: { value: 0.0 },
+    uSharpness: { value: 0.28 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -30,6 +31,7 @@ export const CinematicPostShader = {
     uniform float uVignetteStrength;
     uniform float uGrainAmount;
     uniform float uBlizzardFlash;
+    uniform float uSharpness;
 
     varying vec2 vUv;
 
@@ -81,6 +83,18 @@ export const CinematicPostShader = {
       float coc = smoothstep(uFocusRadius, uFocusRadius + 0.42, distFocus);
 
       vec3 col = sampleSoftDof(vUv, coc);
+
+      // Tăng độ sắc nét (Contrast-Adaptive Unsharp Mask) cho đường nét 3D & UI pha lê
+      if (uSharpness > 0.01 && coc < 0.25) {
+        vec2 px = 1.0 / max(uResolution, vec2(1.0));
+        vec3 nSum =
+          texture2D(tDiffuse, clamp(vUv + vec2(px.x, 0.0), vec2(0.0), vec2(1.0))).rgb +
+          texture2D(tDiffuse, clamp(vUv - vec2(px.x, 0.0), vec2(0.0), vec2(1.0))).rgb +
+          texture2D(tDiffuse, clamp(vUv + vec2(0.0, px.y), vec2(0.0), vec2(1.0))).rgb +
+          texture2D(tDiffuse, clamp(vUv - vec2(0.0, px.y), vec2(0.0), vec2(1.0))).rgb;
+        vec3 detail = clamp(col - nSum * 0.25, vec3(-0.18), vec3(0.18));
+        col += detail * uSharpness * (1.0 - coc * 4.0);
+      }
 
       // Chút tách sắc nhẹ khi bão tuyết bùng nổ
       if (uBlizzardFlash > 0.01) {

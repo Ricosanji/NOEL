@@ -8,6 +8,7 @@ import { createSnowParticlesMaterial } from '../shaders/snowParticlesShader.js';
 import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { DifficultyDirector, SolvableTrackGenerator } from '../utils/gameAlgorithms.js';
 import { clamp, damp } from '../utils/math.js';
 
 const LEVEL_CONFIGS = {
@@ -80,7 +81,9 @@ export class AuroraSkiGame extends BaseScene {
     this.steerRight = false;
     this.keys = { left: false, right: false };
 
-    // Pools
+    // Pools & Procedural Track Director
+    this.trackGen = new SolvableTrackGenerator(5);
+    this.director = new DifficultyDirector();
     this.entities = [];
     this.spawnTimer = 0.9;
     this.finishArch = null;
@@ -369,18 +372,21 @@ export class AuroraSkiGame extends BaseScene {
 
   _spawnRow() {
     const laneX = [-3.0, -1.5, 0.0, 1.5, 3.0];
-    const used = new Set();
+    const row = this.trackGen.nextRow({
+      bossActive: this.bossActive,
+      difficulty: this.level
+    });
 
-    // Sinh 1-2 vật cản (hoặc đá tuyết lăn ở pha Boss)
-    const obstacleCount = this.bossActive ? 2 : Math.random() < 0.55 ? 2 : 1;
-    for (let k = 0; k < obstacleCount; k += 1) {
-      const idx = Math.floor(Math.random() * laneX.length);
-      if (used.has(idx)) continue;
-      used.add(idx);
-
-      const kind = this.bossActive && Math.random() < 0.45 ? 'boulder' : Math.random() < 0.55 ? 'pine' : 'ice';
+    for (let k = 0; k < row.obstacleLanes.length; k += 1) {
+      const idx = row.obstacleLanes[k];
+      const kind =
+        this.bossActive && Math.random() < 0.48
+          ? 'boulder'
+          : (idx + k) % 2 === 0
+            ? 'pine'
+            : 'ice';
       const mesh = this._createObstacleMesh(kind);
-      mesh.position.set(laneX[idx], 0, -68 - k * 4.5);
+      mesh.position.set(laneX[idx], 0, -68 - k * 3.4);
       this.scene.add(mesh);
       this.entities.push({
         type: 'obstacle',
@@ -391,21 +397,19 @@ export class AuroraSkiGame extends BaseScene {
       });
     }
 
-    // Sinh Quà hoặc Ngôi Sao Tăng Tốc (đặc biệt nhiều trong pha Boss) ở làn trống
-    const freeIndices = laneX.map((_, i) => i).filter((i) => !used.has(i));
-    if (freeIndices.length > 0 && Math.random() < 0.85) {
-      const pick = freeIndices[Math.floor(Math.random() * freeIndices.length)];
-      const isBoost = this.bossActive ? Math.random() < 0.42 : Math.random() < 0.16;
-      const mesh = this._createCollectibleMesh(isBoost);
-      mesh.position.set(laneX[pick], 0.45, -70);
-      this.scene.add(mesh);
-      this.entities.push({
-        type: isBoost ? 'boost' : 'gift',
-        mesh,
-        radius: 0.78,
-        speedMult: 1.0
-      });
-    }
+    // Sinh quà theo rãnh an toàn & ngôi sao tăng tốc khi Boss hoặc nhịp nhấn
+    const isBoost = this.bossActive
+      ? row.isWaveAccent || Math.random() < 0.38
+      : row.isWaveAccent && Math.random() < 0.4;
+    const itemMesh = this._createCollectibleMesh(isBoost);
+    itemMesh.position.set(laneX[row.giftLane], 0.45, -70);
+    this.scene.add(itemMesh);
+    this.entities.push({
+      type: isBoost ? 'boost' : 'gift',
+      mesh: itemMesh,
+      radius: 0.78,
+      speedMult: 1.0
+    });
   }
 
   _createObstacleMesh(kind) {
@@ -576,7 +580,7 @@ export class AuroraSkiGame extends BaseScene {
     if (this.boostTimer > 0) this.boostTimer -= dt;
     const boostAdd = this.boostTimer > 0 ? 7.5 : 0;
     const slowPenalty = this.invulnTimer > 0 ? 0.68 : 1.0;
-    const currentSpeed = (this.cfg.baseSpeed + rhythmSurge + boostAdd) * slowPenalty;
+    const currentSpeed = (this.cfg.baseSpeed * this.director.getSpeedScale() + rhythmSurge + boostAdd) * slowPenalty;
 
     this.distance += currentSpeed * dt;
     this.scrollAccum += currentSpeed * dt * 0.36;
@@ -653,7 +657,8 @@ export class AuroraSkiGame extends BaseScene {
         if (ent.type === 'gift') {
           this.giftsCollected += 1;
           this.combo += 1;
-          this.score += 100 + this.combo * 20;
+          this.director.recordSuccess();
+          this.score += (100 + this.combo * 20) * this.director.getMultiplier();
           if (this.bossActive) {
             this.avalancheGap = clamp(this.avalancheGap + 0.06, 0, 1);
           }
@@ -670,6 +675,7 @@ export class AuroraSkiGame extends BaseScene {
           this.invulnTimer = 1.1;
           this.hearts -= 1;
           this.combo = 0;
+          this.director.recordMistake();
           if (this.bossActive) {
             this.avalancheGap = clamp(this.avalancheGap - 0.22, 0, 1);
           }
