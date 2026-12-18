@@ -169,6 +169,12 @@ export class Engine {
     this.blizzardFlash = val;
   }
 
+  setTransitionState({ progress = 0, mode = 0 } = {}) {
+    if (!this.cinematicPass || !this.cinematicPass.uniforms) return;
+    this.cinematicPass.uniforms.uTransition.value = Math.max(0, Math.min(1, progress));
+    this.cinematicPass.uniforms.uTransitionMode.value = mode;
+  }
+
   getPixelRatio() {
     return this.renderer.getPixelRatio();
   }

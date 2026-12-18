@@ -36,6 +36,12 @@ export class UIManager {
       cinemaSfx: this.cinemaSfx,
       transition: this.transition,
       sensors: this.sensors,
+      onStagePermissions: () => {
+        const scene = this.router.getCurrentScene();
+        if (scene && typeof scene.alignAstrolabe === 'function') {
+          scene.alignAstrolabe();
+        }
+      },
       onComplete: async () => {
         if (this.storage) {
           this.storage.markIntroSeen();
@@ -286,6 +292,29 @@ export class UIManager {
     if (this.audio) this.audio.playBlizzardSwell();
     if (this.hubHud) {
       this.hubHud.showToast('Ông Già Noel vừa rắc bụi sao chúc điều ước hai ta thành hiện thực!');
+    }
+  }
+
+  handleVillageToyTap(toyType) {
+    Haptics.light();
+    if (toyType === 'chapel' && this.audio) {
+      this.audio.playLanternChime(4);
+    } else if (this.sfx) {
+      this.sfx.playStarConnect(toyType === 'train' ? 3 : 1);
+    } else if (this.audio) {
+      this.audio.playTap();
+    }
+
+    const messages = {
+      train: 'Chuyến tàu Giáng Sinh vừa kéo còi tăng tốc quanh làng tuyết!',
+      snowman: 'Hai chú người tuyết đang nhảy múa chúc mừng Giáng Sinh!',
+      windmill: 'Cối xay gió Bắc Âu quay tít trong làn gió cực quang!',
+      chapel: 'Tiếng chuông tháp cổ ngân vang cầu bình yên cho hai ta.',
+      village_tree: 'Cây thông giữa quảng trường vừa thắp sóng ánh sao vàng!',
+      lake: 'Hai vũ công băng xoay vòng duyên dáng trên mặt hồ phản chiếu!'
+    };
+    if (this.hubHud && messages[toyType]) {
+      this.hubHud.showToast(messages[toyType]);
     }
   }
 

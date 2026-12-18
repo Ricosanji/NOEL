@@ -34,14 +34,18 @@ export class Router {
     const prevRoute = this.currentRoute;
     const hasPrev = Boolean(this.currentScene);
     try {
-      if (hasPrev && this.transition) {
-        await this.transition.playOut(name, prevRoute);
-      }
-
       if (this.currentScene) {
-        if (typeof this.currentScene.exit === 'function') {
-          await this.currentScene.exit();
-        }
+        const exitPromise =
+          typeof this.currentScene.exit === 'function'
+            ? this.currentScene.exit(name)
+            : Promise.resolve();
+        const playOutPromise =
+          hasPrev && this.transition
+            ? this.transition.playOut(name, prevRoute)
+            : Promise.resolve();
+
+        await Promise.all([exitPromise, playOutPromise]);
+
         if (typeof this.currentScene.dispose === 'function') {
           this.currentScene.dispose();
         }

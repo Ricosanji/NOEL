@@ -193,8 +193,8 @@ export function buildSantaSleigh() {
   // Thu nhỏ gọn đẹp tương xứng với quả cầu tuyết & mặt trăng
   rig.scale.setScalar(0.46);
 
-  // 4. Dải bụi sao ma thuật (InstancedMesh) rải phía sau xe trượt
-  const trailCount = 110;
+  // 4. Dải bụi sao ma thuật & tuyết tung dưới ván trượt (InstancedMesh)
+  const trailCount = 160;
   const trailGeo = new THREE.SphereGeometry(0.055, 6, 6);
   const trailMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.88 });
   const trailMesh = new THREE.InstancedMesh(trailGeo, trailMat, trailCount);
@@ -209,27 +209,61 @@ export function buildSantaSleigh() {
     dummy.updateMatrix();
     trailMesh.setMatrixAt(i, dummy.matrix);
     trailMesh.setColorAt(i, colorTmp.set(i % 3 === 0 ? '#78f2cc' : '#ffe59c'));
-    trailParticles.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, life: 0, maxLife: 1.4 });
+    trailParticles.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, gravity: 0, life: 0, maxLife: 1.4 });
   }
   trailMesh.instanceMatrix.needsUpdate = true;
   if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
   root.add(trailMesh);
 
-  // 5. Quỹ đạo bay lượn 3D ngang vầng trăng & đỉnh cực quang
-  const flightCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-15, 5.1, -17),
-    new THREE.Vector3(-5.2, 6.0, -13),
-    new THREE.Vector3(0.5, 6.5, -7.2),
-    new THREE.Vector3(6.2, 6.1, -11),
-    new THREE.Vector3(16, 7.6, -18)
-  ]);
+  // 5. Quỹ đạo bay lượn 3D mượt mà: từ cực quang đáp sát mặt tuyết trước quả cầu rồi vút lên bầu trời trăng
+  const flightCurve = new THREE.CatmullRomCurve3(
+    [
+      new THREE.Vector3(-14.5, 5.4, -15.5),
+      new THREE.Vector3(-7.8, 3.8, -8.5),
+      new THREE.Vector3(-5.6, 0.9, -1.2),
+      new THREE.Vector3(-4.4, -1.25, 3.6),
+      new THREE.Vector3(0.0, -1.62, 5.5),
+      new THREE.Vector3(4.5, -1.15, 3.5),
+      new THREE.Vector3(5.8, 1.45, -1.8),
+      new THREE.Vector3(7.4, 4.6, -9.5),
+      new THREE.Vector3(15.5, 7.2, -17.5)
+    ],
+    false,
+    'centripetal',
+    0.5
+  );
 
   let flying = true;
-  let flightT = 0.08; // Bắt đầu lướt qua sớm ngay sau khi vào Hub
+  let flightT = 0.08;
   let cooldown = 0;
   let spawnAccum = 0;
+  let bankAngle = 0;
   const posTmp = new THREE.Vector3();
   const lookTmp = new THREE.Vector3();
+  const aheadTmp = new THREE.Vector3();
+  const tanNow = new THREE.Vector3();
+  const tanNext = new THREE.Vector3();
+
+  const spawnParticle = (x, y, z, vx, vy, vz, gravity, maxLife, hex) => {
+    for (let i = 0; i < trailCount; i += 1) {
+      const tp = trailParticles[i];
+      if (!tp.active) {
+        tp.active = true;
+        tp.x = x;
+        tp.y = y;
+        tp.z = z;
+        tp.vx = vx;
+        tp.vy = vy;
+        tp.vz = vz;
+        tp.gravity = gravity;
+        tp.life = 0;
+        tp.maxLife = maxLife;
+        trailMesh.setColorAt(i, colorTmp.set(hex));
+        if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
+        return;
+      }
+    }
+  };
 
   return {
     root,
@@ -239,19 +273,50 @@ export function buildSantaSleigh() {
       flightT = 0;
       cooldown = 0;
     },
+    triggerWishBurst() {
+      const origin = rig.visible ? posTmp : new THREE.Vector3(0, 1.0, 2.0);
+      for (let k = 0; k < 26; k += 1) {
+        const th = Math.random() * Math.PI * 2;
+        const spd = 0.8 + Math.random() * 1.9;
+        spawnParticle(
+          origin.x,
+          origin.y + 0.15,
+          origin.z,
+          Math.cos(th) * spd,
+          0.7 + Math.random() * 1.4,
+          Math.sin(th) * spd,
+          1.35,
+          1.1 + Math.random() * 0.6,
+          k % 2 === 0 ? '#ffe9a8' : '#7ef5d4'
+        );
+      }
+    },
     update(dt, elapsed) {
       if (flying) {
-        flightT += dt * 0.072; // Bay hết khung trời trong ~13.8 giây
+        // Bay chậm nhẹ êm ái hơn khi lướt sát mặt tuyết phía trước quả cầu
+        const skimFactor = Math.exp(-Math.pow((flightT - 0.5) * 4.5, 2));
+        const speed = 0.068 - skimFactor * 0.018;
+        flightT += dt * speed;
         if (flightT >= 1.0) {
           flying = false;
           rig.visible = false;
-          cooldown = 8.5;
+          cooldown = 7.5;
         } else {
           rig.visible = true;
           flightCurve.getPointAt(flightT, posTmp);
-          flightCurve.getPointAt(Math.min(1, flightT + 0.015), lookTmp);
+          flightCurve.getPointAt(Math.min(1, flightT + 0.014), lookTmp);
+          flightCurve.getPointAt(Math.min(1, flightT + 0.045), aheadTmp);
+
           rig.position.copy(posTmp);
           rig.lookAt(lookTmp);
+
+          // Nghiêng cánh mượt theo độ cong quỹ đạo rẽ ngang
+          tanNow.subVectors(lookTmp, posTmp).normalize();
+          tanNext.subVectors(aheadTmp, lookTmp).normalize();
+          const crossY = tanNow.z * tanNext.x - tanNow.x * tanNext.z;
+          const targetBank = Math.max(-0.36, Math.min(0.36, crossY * 4.2));
+          bankAngle += (targetBank - bankAngle) * Math.min(1, dt * 4.5);
+          rig.rotateZ(bankAngle);
 
           // Vẫy tay & tuần lộc phi nước đại
           wavingArm.rotation.z = -0.55 + Math.sin(elapsed * 7.5) * 0.42;
@@ -265,24 +330,35 @@ export function buildSantaSleigh() {
             d.legs[3].rotation.x = -Math.sin(gallop + 0.6) * 0.65;
           }
 
-          // Rải bụi sao phía sau xe
+          // Rải bụi sao cực quang + bụi tuyết trắng tung lên khi bay sát mặt tuyết
           spawnAccum += dt;
-          if (spawnAccum >= 0.045) {
+          if (spawnAccum >= 0.038) {
             spawnAccum = 0;
-            for (let i = 0; i < trailCount; i += 1) {
-              const tp = trailParticles[i];
-              if (!tp.active) {
-                tp.active = true;
-                tp.x = posTmp.x + (Math.random() - 0.5) * 0.35;
-                tp.y = posTmp.y + (Math.random() - 0.5) * 0.25;
-                tp.z = posTmp.z + (Math.random() - 0.5) * 0.35;
-                tp.vx = (Math.random() - 0.5) * 0.35;
-                tp.vy = -0.35 - Math.random() * 0.35;
-                tp.life = 0;
-                tp.maxLife = 1.2 + Math.random() * 0.7;
-                break;
-              }
+            const isLowSnowSkim = posTmp.y < -0.25;
+            if (isLowSnowSkim) {
+              spawnParticle(
+                posTmp.x + (Math.random() - 0.5) * 0.42,
+                posTmp.y - 0.14,
+                posTmp.z + (Math.random() - 0.5) * 0.3,
+                (Math.random() - 0.5) * 0.65,
+                0.55 + Math.random() * 0.75,
+                (Math.random() - 0.5) * 0.5,
+                1.45,
+                0.95 + Math.random() * 0.45,
+                '#eef7ff'
+              );
             }
+            spawnParticle(
+              posTmp.x + (Math.random() - 0.5) * 0.35,
+              posTmp.y + (Math.random() - 0.5) * 0.22,
+              posTmp.z + (Math.random() - 0.5) * 0.35,
+              (Math.random() - 0.5) * 0.35,
+              -0.25 - Math.random() * 0.3,
+              (Math.random() - 0.5) * 0.3,
+              0.2,
+              1.2 + Math.random() * 0.6,
+              Math.random() < 0.35 ? '#78f2cc' : '#ffe59c'
+            );
           }
         }
       } else {
@@ -293,7 +369,7 @@ export function buildSantaSleigh() {
         }
       }
 
-      // Cập nhật bụi sao ma thuật
+      // Cập nhật bụi sao & tuyết tung
       let dirty = false;
       for (let i = 0; i < trailCount; i += 1) {
         const tp = trailParticles[i];
@@ -308,8 +384,10 @@ export function buildSantaSleigh() {
           trailMesh.setMatrixAt(i, dummy.matrix);
           continue;
         }
+        tp.vy -= tp.gravity * dt;
         tp.x += tp.vx * dt;
         tp.y += tp.vy * dt;
+        tp.z += tp.vz * dt;
         const s = (1.0 - tp.life / tp.maxLife) * 1.1;
         dummy.position.set(tp.x, tp.y, tp.z);
         dummy.scale.setScalar(Math.max(0.01, s));

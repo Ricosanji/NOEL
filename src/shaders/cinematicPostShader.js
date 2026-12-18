@@ -11,7 +11,9 @@ export const CinematicPostShader = {
     uVignetteStrength: { value: 0.42 },
     uGrainAmount: { value: 0.022 },
     uBlizzardFlash: { value: 0.0 },
-    uSharpness: { value: 0.28 }
+    uSharpness: { value: 0.28 },
+    uTransition: { value: 0.0 },
+    uTransitionMode: { value: 0.0 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -32,6 +34,8 @@ export const CinematicPostShader = {
     uniform float uGrainAmount;
     uniform float uBlizzardFlash;
     uniform float uSharpness;
+    uniform float uTransition;
+    uniform float uTransitionMode;
 
     varying vec2 vUv;
 
@@ -76,31 +80,94 @@ export const CinematicPostShader = {
     }
 
     void main() {
+      // Hiệu ứng chuyển cảnh quang học GPU (Vortex Portal / Crystal Prism / Starlight Iris)
+      float tr = clamp(uTransition, 0.0, 1.0);
+      vec2 sampleUv = vUv;
+      vec3 prismGlow = vec3(0.0);
+      float radialFactor = 0.0;
+
+      if (tr > 0.001) {
+        vec2 center = vec2(0.5, 0.5);
+        vec2 p = vUv - center;
+        float aspect = max(uResolution.x, 1.0) / max(uResolution.y, 1.0);
+        vec2 pAspect = vec2(p.x * aspect, p.y);
+        float r = length(pAspect);
+        float theta = atan(pAspect.y, pAspect.x);
+        radialFactor = tr;
+
+        if (uTransitionMode < 0.5) {
+          // Mode 0: Aurora Vortex Portal (xoáy logarit + thu phóng + hào quang vàng-lục)
+          float swirl = tr * (2.4 - smoothstep(0.0, 0.85, r) * 1.45);
+          float s = sin(swirl);
+          float c = cos(swirl);
+          vec2 rotated = mat2(c, -s, s, c) * pAspect;
+          float barrel = mix(1.0, max(0.32, 1.0 - tr * 0.62), smoothstep(0.05, 0.78, r));
+          vec2 warped = rotated * barrel;
+          sampleUv = clamp(center + vec2(warped.x / aspect, warped.y), vec2(0.001), vec2(0.999));
+
+          float irisRing = exp(-pow(max(abs(r - mix(0.62, 0.08, tr)) * 12.0, 0.0001), 2.0));
+          prismGlow = mix(vec3(0.38, 0.94, 0.78), vec3(1.0, 0.86, 0.54), tr) * irisRing * tr * 0.85;
+        } else if (uTransitionMode < 1.5) {
+          // Mode 1: Crystal Prism Refraction (khúc xạ lăng kính lục giác + zoom)
+          float facets = 6.0;
+          float sect = floor((theta + 3.14159265) / (6.2831853 / facets));
+          float facetAngle = sect * (6.2831853 / facets);
+          vec2 facetDir = vec2(cos(facetAngle), sin(facetAngle));
+          vec2 pushUv = p * mix(1.0, 0.56, tr) + facetDir * (tr * 0.065 * smoothstep(0.05, 0.75, r));
+          sampleUv = clamp(center + pushUv, vec2(0.001), vec2(0.999));
+          prismGlow = vec3(0.55, 0.88, 1.0) * smoothstep(0.2, 0.85, r) * tr * 0.28;
+        } else {
+          // Mode 2: Starlight Iris Fold (thu phóng êm dịu ánh sao vàng)
+          float zoomScale = mix(1.0, 0.68, tr);
+          sampleUv = clamp(center + p * zoomScale, vec2(0.001), vec2(0.999));
+          prismGlow = vec3(0.98, 0.84, 0.52) * exp(-max(r * 3.5, 0.0001)) * tr * 0.35;
+        }
+      }
+
       // Khoảng cách tilt-shift DOF tính từ tâm quả cầu tuyết
       vec2 focusCenter = vec2(0.5, uFocusY);
-      vec2 d = (vUv - focusCenter) * vec2(0.72, 1.0);
+      vec2 d = (sampleUv - focusCenter) * vec2(0.72, 1.0);
       float distFocus = length(d);
       float coc = smoothstep(uFocusRadius, uFocusRadius + 0.42, distFocus);
 
-      vec3 col = sampleSoftDof(vUv, coc);
+      vec3 col = sampleSoftDof(sampleUv, coc);
 
       // Tăng độ sắc nét (Contrast-Adaptive Unsharp Mask) cho đường nét 3D & UI pha lê
-      if (uSharpness > 0.01 && coc < 0.25) {
+      if (uSharpness > 0.01 && coc < 0.25 && tr < 0.15) {
         vec2 px = 1.0 / max(uResolution, vec2(1.0));
         vec3 nSum =
-          texture2D(tDiffuse, clamp(vUv + vec2(px.x, 0.0), vec2(0.0), vec2(1.0))).rgb +
-          texture2D(tDiffuse, clamp(vUv - vec2(px.x, 0.0), vec2(0.0), vec2(1.0))).rgb +
-          texture2D(tDiffuse, clamp(vUv + vec2(0.0, px.y), vec2(0.0), vec2(1.0))).rgb +
-          texture2D(tDiffuse, clamp(vUv - vec2(0.0, px.y), vec2(0.0), vec2(1.0))).rgb;
+          texture2D(tDiffuse, clamp(sampleUv + vec2(px.x, 0.0), vec2(0.001), vec2(0.999))).rgb +
+          texture2D(tDiffuse, clamp(sampleUv - vec2(px.x, 0.0), vec2(0.001), vec2(0.999))).rgb +
+          texture2D(tDiffuse, clamp(sampleUv + vec2(0.0, px.y), vec2(0.001), vec2(0.999))).rgb +
+          texture2D(tDiffuse, clamp(sampleUv - vec2(0.0, px.y), vec2(0.001), vec2(0.999))).rgb;
         vec3 detail = clamp(col - nSum * 0.25, vec3(-0.18), vec3(0.18));
         col += detail * uSharpness * (1.0 - coc * 4.0);
+      }
+
+      // Tán sắc quang học & nhòe xuyên tâm khi lao cổng 3D
+      if (radialFactor > 0.01) {
+        vec2 dirToCenter = normalize(sampleUv - vec2(0.5) + vec2(0.0001));
+        float ca = radialFactor * 0.022 * distFocus;
+        vec3 blurAcc = col;
+        for (int k = 1; k <= 4; k++) {
+          float fk = float(k) * 0.014 * radialFactor;
+          vec2 bUv = clamp(sampleUv - dirToCenter * fk, vec2(0.001), vec2(0.999));
+          blurAcc += texture2D(tDiffuse, bUv).rgb;
+        }
+        col = mix(col, blurAcc / 5.0, smoothstep(0.1, 0.95, radialFactor) * 0.8);
+        col.r = mix(col.r, texture2D(tDiffuse, clamp(sampleUv + dirToCenter * ca, vec2(0.001), vec2(0.999))).r, 0.7);
+        col.b = mix(col.b, texture2D(tDiffuse, clamp(sampleUv - dirToCenter * ca, vec2(0.001), vec2(0.999))).b, 0.7);
+        col += prismGlow;
+        // Làm tối êm về màu đêm sâu tại đúng điểm cắt scene (tr gần 1.0)
+        float cutFade = pow(max(tr, 0.0001), 2.8);
+        col = mix(col, vec3(0.015, 0.028, 0.075), cutFade * 0.88);
       }
 
       // Chút tách sắc nhẹ khi bão tuyết bùng nổ
       if (uBlizzardFlash > 0.01) {
         float shift = uBlizzardFlash * 0.0025 * distFocus;
-        col.r = mix(col.r, texture2D(tDiffuse, clamp(vUv + vec2(shift, 0.0), vec2(0.0), vec2(1.0))).r, 0.65);
-        col.b = mix(col.b, texture2D(tDiffuse, clamp(vUv - vec2(shift, 0.0), vec2(0.0), vec2(1.0))).b, 0.65);
+        col.r = mix(col.r, texture2D(tDiffuse, clamp(sampleUv + vec2(shift, 0.0), vec2(0.001), vec2(0.999))).r, 0.65);
+        col.b = mix(col.b, texture2D(tDiffuse, clamp(sampleUv - vec2(shift, 0.0), vec2(0.001), vec2(0.999))).b, 0.65);
       }
 
       // Color grading điện ảnh: vùng tối xanh đêm Bắc Âu, vùng sáng vàng champagne ấm

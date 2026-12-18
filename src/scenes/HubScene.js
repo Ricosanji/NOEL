@@ -9,6 +9,7 @@ import {
 } from '../shaders/starfieldShader.js';
 import { createVolumetricFogMaterial } from '../shaders/volumetricFogShader.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
+import { CatmullRomCameraRig } from '../utils/cinematicMath.js';
 import { buildNameConstellation } from '../utils/constellationBuilder.js';
 import { createPRNG, damp } from '../utils/math.js';
 import { buildSantaSleigh } from '../utils/santaSleighBuilder.js';
@@ -45,6 +46,8 @@ export class HubScene extends BaseScene {
     this.camPosCurrent = new THREE.Vector3(0, 2.2, 12.2);
     this.camTargetCurrent = new THREE.Vector3(0, 0.85, 0);
     this.shakeOffset = new THREE.Vector3();
+    this.isRigDriving = false;
+    this.arrivalState = { t: 0, auroraBoost: 0, lanternWave: 5 };
 
     this.raycaster = new THREE.Raycaster();
     this.pointerNdc = new THREE.Vector2();
@@ -54,8 +57,10 @@ export class HubScene extends BaseScene {
     this.onMoonEasterEggCallback = context.onMoonEasterEgg || null;
     this.onMoonChargeCallback = context.onMoonCharge || null;
     this.onSantaTapCallback = context.onSantaTap || null;
+    this.onVillageToyTapCallback = context.onVillageToyTap || null;
 
     this.santaSleigh = null;
+    this.snowFloorTex = null;
     this.smokeMesh = null;
     this.smokePuffs = [];
     this.skyLanternsMesh = null;
@@ -84,6 +89,7 @@ export class HubScene extends BaseScene {
     this._buildWinterMoon();
     this._buildAuroraCurtains();
     this._buildSantaAndGodRays();
+    this._buildSnowGroundFloor();
     this._buildVillageAndGlobe();
     this._buildChimneySmoke();
     this._buildFloatingSkyLanterns();
@@ -255,6 +261,37 @@ export class HubScene extends BaseScene {
       this.scene.add(ray);
       this.godRays.push(ray);
     });
+  }
+
+  _buildSnowGroundFloor() {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(size / 2, size / 2, 16, size / 2, size / 2, size / 2);
+    grad.addColorStop(0, 'rgba(205, 224, 248, 0.42)');
+    grad.addColorStop(0.32, 'rgba(130, 168, 218, 0.22)');
+    grad.addColorStop(0.7, 'rgba(32, 54, 96, 0.08)');
+    grad.addColorStop(1, 'rgba(4, 8, 21, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    this.snowFloorTex = new THREE.CanvasTexture(c);
+    this.snowFloorTex.colorSpace = THREE.SRGBColorSpace;
+    const floorGeo = new THREE.CircleGeometry(26, 48);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: this.snowFloorTex,
+      roughness: 0.9,
+      metalness: 0.05,
+      transparent: true,
+      depthWrite: false
+    });
+    const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+    floorMesh.position.y = -2.11;
+    floorMesh.renderOrder = 2;
+    this.scene.add(floorMesh);
   }
 
   _buildChimneySmoke() {
@@ -463,28 +500,101 @@ export class HubScene extends BaseScene {
 
   async enter() {
     this.isEntering = true;
-    this.camPosCurrent.set(1.8, 6.8, 17.4);
-    this.camTargetCurrent.set(0, 7.2, -16);
-    this.camera.position.copy(this.camPosCurrent);
-    this.camera.lookAt(this.camTargetCurrent);
+    this.isRigDriving = true;
+
+    const aspect = this.camera.aspect || 0.5;
+    const baseZ = aspect < 0.65 ? 12.6 : 11.2;
+    const baseFov = aspect < 0.72 ? 50 : 44;
+    const reduced = this.context.engine?.qualityManager?.isReducedEffects();
+    const dur = reduced ? 0.55 : 3.1;
+
+    // Quỹ đạo cần cẩu 3D lướt từ dải cực quang cao qua Mặt Trăng & ông già Noel về Quả Cầu Tuyết
+    const arrivalRig = new CatmullRomCameraRig({
+      positions: [
+        new THREE.Vector3(-4.2, 9.8, 22.5),
+        new THREE.Vector3(3.4, 5.8, 17.8),
+        new THREE.Vector3(-1.35, 3.05, 14.2),
+        new THREE.Vector3(0, 1.95, baseZ)
+      ],
+      targets: [
+        new THREE.Vector3(-1.2, 6.2, -16),
+        new THREE.Vector3(0.4, 3.0, -5.0),
+        new THREE.Vector3(0, 1.35, 0),
+        new THREE.Vector3(0, 0.88, 0)
+      ],
+      fovs: [76, 62, 53, baseFov],
+      rolls: [-0.14, 0.09, -0.04, 0]
+    });
+
+    this.arrivalState.t = 0;
+    this.arrivalState.auroraBoost = 1.25;
+    this.arrivalState.lanternWave = 0;
+    arrivalRig.applyToCamera(this.camera, 0);
 
     await Promise.all([
-      gsap.to(this.camPosCurrent, {
-        x: 0,
-        y: 1.95,
-        z: 12.2,
-        duration: 2.35,
-        ease: 'power3.out'
+      gsap.to(this.arrivalState, {
+        t: 1,
+        duration: dur,
+        ease: 'power3.out',
+        onUpdate: () => {
+          arrivalRig.applyToCamera(this.camera, this.arrivalState.t);
+        }
       }),
-      gsap.to(this.camTargetCurrent, {
-        x: 0,
-        y: 0.88,
-        z: 0,
-        duration: 2.35,
-        ease: 'power3.out'
+      gsap.to(this.arrivalState, {
+        auroraBoost: 0,
+        duration: dur * 0.9,
+        ease: 'power2.out'
+      }),
+      gsap.to(this.arrivalState, {
+        lanternWave: 5,
+        duration: dur * 0.85,
+        delay: dur * 0.15,
+        ease: 'none'
       })
     ]);
+
+    this.camPosCurrent.copy(this.camera.position);
+    this.camTargetCurrent.set(0, 0.88, 0);
+    this.isRigDriving = false;
     this.isEntering = false;
+  }
+
+  async exit(nextRoute = '') {
+    if (nextRoute === 'intro') return;
+    const reduced = this.context.engine?.qualityManager?.isReducedEffects();
+    const dur = reduced ? 0.25 : 0.65;
+
+    let focusTarget = new THREE.Vector3(0, 0.72, 0.15);
+    if (this.selectedLanternId && this.village) {
+      const found = this.village.lanterns.find((l) => l.id === this.selectedLanternId);
+      if (found) {
+        found.head.getWorldPosition(focusTarget);
+      }
+    }
+
+    const startPos = this.camera.position.clone();
+    const startTgt = this.camTargetCurrent.clone();
+    const midPos = startPos.clone().lerp(focusTarget, 0.42);
+    midPos.y += 0.28;
+    const endPos = startPos.clone().lerp(focusTarget, 0.78);
+
+    const exitRig = new CatmullRomCameraRig({
+      positions: [startPos, midPos, endPos],
+      targets: [startTgt, focusTarget, focusTarget],
+      fovs: [this.camera.fov, this.camera.fov + 8, this.camera.fov + 20],
+      rolls: [0, 0.03, 0.06]
+    });
+
+    this.isRigDriving = true;
+    this.arrivalState.t = 0;
+    await gsap.to(this.arrivalState, {
+      t: 1,
+      duration: dur,
+      ease: 'power2.in',
+      onUpdate: () => {
+        exitRig.applyToCamera(this.camera, this.arrivalState.t);
+      }
+    });
   }
 
   setSkyInspectMode(enabled) {
@@ -593,8 +703,11 @@ export class HubScene extends BaseScene {
 
     if (this.santaSleigh && this.santaSleigh.hitMesh) {
       const santaHits = this.raycaster.intersectObject(this.santaSleigh.hitMesh, false);
-      if (santaHits.length > 0 && typeof this.onSantaTapCallback === 'function') {
-        this.onSantaTapCallback();
+      if (santaHits.length > 0) {
+        this.santaSleigh.triggerWishBurst();
+        if (typeof this.onSantaTapCallback === 'function') {
+          this.onSantaTapCallback();
+        }
         return;
       }
     }
@@ -605,6 +718,20 @@ export class HubScene extends BaseScene {
       const { lanternId } = hits[0].object.userData;
       if (lanternId && typeof this.onLanternSelectCallback === 'function') {
         this.onLanternSelectCallback(lanternId);
+      }
+      return;
+    }
+
+    if (this.village.interactiveTargets && this.village.interactiveTargets.length > 0) {
+      const toyHits = this.raycaster.intersectObjects(this.village.interactiveTargets, false);
+      if (toyHits.length > 0) {
+        const { toyType } = toyHits[0].object.userData;
+        if (toyType) {
+          this.village.triggerToyReaction(toyType);
+          if (typeof this.onVillageToyTapCallback === 'function') {
+            this.onVillageToyTapCallback(toyType);
+          }
+        }
       }
     }
   }
@@ -661,7 +788,7 @@ export class HubScene extends BaseScene {
     for (let i = 0; i < this.auroraMeshes.length; i += 1) {
       const u = this.auroraMeshes[i].material.uniforms;
       u.uTime.value = elapsed;
-      u.uBreath.value = breath;
+      u.uBreath.value = breath + this.arrivalState.auroraBoost;
       u.uBlizzard.value = this.blizzardIntensity;
     }
 
@@ -671,7 +798,8 @@ export class HubScene extends BaseScene {
         this.village.update(dt, elapsed);
       }
       this.village.iceLakeMat.uniforms.uTime.value = elapsed;
-      this.village.iceLakeMat.uniforms.uAuroraBoost.value = breath + this.blizzardIntensity * 0.4;
+      this.village.iceLakeMat.uniforms.uAuroraBoost.value =
+        breath + this.blizzardIntensity * 0.4 + this.arrivalState.auroraBoost * 0.5;
       this.village.iceLakeMat.uniforms.uBlizzard.value = this.blizzardIntensity;
 
       this.village.glassMat.uniforms.uTime.value = elapsed;
@@ -680,19 +808,22 @@ export class HubScene extends BaseScene {
       for (let i = 0; i < this.village.lanterns.length; i += 1) {
         const l = this.village.lanterns[i];
         const isSel = l.id === this.selectedLanternId;
+        const waveReveal = Math.min(1, Math.max(0, this.arrivalState.lanternWave - i));
         const bob = Math.sin(elapsed * 2.1 + i * 1.3) * 0.035;
         l.head.position.y = l.baseHeadY + bob;
         l.head.rotation.y = elapsed * 0.55 + i;
 
-        const targetPulse = isSel
-          ? 3.8
-          : l.visited
-            ? 2.8 + Math.sin(elapsed * 3.0 + i) * 0.35
-            : 2.1 + Math.sin(elapsed * 2.2 + i) * 0.25;
+        const targetPulse =
+          (isSel
+            ? 3.8
+            : l.visited
+              ? 2.8 + Math.sin(elapsed * 3.0 + i) * 0.35
+              : 2.1 + Math.sin(elapsed * 2.2 + i) * 0.25) *
+          (0.15 + waveReveal * 0.85);
         l.coreMat.emissiveIntensity = damp(l.coreMat.emissiveIntensity, targetPulse, 6.0, dt);
-        const haloScale = isSel ? 1.15 : l.visited ? 0.92 : 0.76;
+        const haloScale = (isSel ? 1.15 : l.visited ? 0.92 : 0.76) * (0.3 + waveReveal * 0.7);
         l.halo.scale.setScalar(damp(l.halo.scale.x, haloScale, 6.0, dt));
-        l.haloMat.opacity = isSel ? 0.95 : l.visited ? 0.8 : 0.62;
+        l.haloMat.opacity = (isSel ? 0.95 : l.visited ? 0.8 : 0.62) * waveReveal;
       }
     }
 
@@ -768,26 +899,28 @@ export class HubScene extends BaseScene {
       desiredTarget.set(parallax.x * 0.28, 0.88 - parallax.y * 0.16, 0);
     }
 
-    if (!this.isEntering) {
-      this.camPosCurrent.x = damp(this.camPosCurrent.x, desiredCamPos.x, 4.2, dt);
-      this.camPosCurrent.y = damp(this.camPosCurrent.y, desiredCamPos.y, 4.2, dt);
-      this.camPosCurrent.z = damp(this.camPosCurrent.z, desiredCamPos.z, 4.2, dt);
+    if (!this.isRigDriving) {
+      if (!this.isEntering) {
+        this.camPosCurrent.x = damp(this.camPosCurrent.x, desiredCamPos.x, 4.2, dt);
+        this.camPosCurrent.y = damp(this.camPosCurrent.y, desiredCamPos.y, 4.2, dt);
+        this.camPosCurrent.z = damp(this.camPosCurrent.z, desiredCamPos.z, 4.2, dt);
 
-      this.camTargetCurrent.x = damp(this.camTargetCurrent.x, desiredTarget.x, 4.5, dt);
-      this.camTargetCurrent.y = damp(this.camTargetCurrent.y, desiredTarget.y, 4.5, dt);
-      this.camTargetCurrent.z = damp(this.camTargetCurrent.z, desiredTarget.z, 4.5, dt);
+        this.camTargetCurrent.x = damp(this.camTargetCurrent.x, desiredTarget.x, 4.5, dt);
+        this.camTargetCurrent.y = damp(this.camTargetCurrent.y, desiredTarget.y, 4.5, dt);
+        this.camTargetCurrent.z = damp(this.camTargetCurrent.z, desiredTarget.z, 4.5, dt);
+      }
+
+      // Rung nhẹ camera trong cơn bão tuyết
+      const shakeAmt = this.blizzardIntensity * 0.085;
+      this.shakeOffset.set(
+        Math.sin(elapsed * 34.0) * shakeAmt,
+        Math.cos(elapsed * 29.0) * shakeAmt * 0.7,
+        0
+      );
+
+      this.camera.position.copy(this.camPosCurrent).add(this.shakeOffset);
+      this.camera.lookAt(this.camTargetCurrent);
     }
-
-    // Rung nhẹ camera trong cơn bão tuyết
-    const shakeAmt = this.blizzardIntensity * 0.085;
-    this.shakeOffset.set(
-      Math.sin(elapsed * 34.0) * shakeAmt,
-      Math.cos(elapsed * 29.0) * shakeAmt * 0.7,
-      0
-    );
-
-    this.camera.position.copy(this.camPosCurrent).add(this.shakeOffset);
-    this.camera.lookAt(this.camTargetCurrent);
   }
 
   onQualityChange(settings, dpr) {
@@ -832,6 +965,7 @@ export class HubScene extends BaseScene {
     if (this.blizzardTween) {
       this.blizzardTween.kill();
     }
+    gsap.killTweensOf(this.arrivalState);
     if (this.village) {
       this.village.dispose();
     }
@@ -840,6 +974,9 @@ export class HubScene extends BaseScene {
     }
     if (this.godRayTex) {
       this.godRayTex.dispose();
+    }
+    if (this.snowFloorTex) {
+      this.snowFloorTex.dispose();
     }
     super.dispose();
   }

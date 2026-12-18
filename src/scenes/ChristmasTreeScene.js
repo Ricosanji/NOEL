@@ -2,10 +2,12 @@ import gsap from 'gsap';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createAuroraMaterial } from '../shaders/auroraShader.js';
+import { createSnowParticlesMaterial } from '../shaders/snowParticlesShader.js';
 import { createStarfieldMaterial } from '../shaders/starfieldShader.js';
 import { Haptics } from '../ui/Haptics.js';
 import { buildAnniversarySkyData } from '../utils/astronomy.js';
-import { damp } from '../utils/math.js';
+import { createPRNG, damp } from '../utils/math.js';
+import { buildRealisticHeroTree } from '../utils/treeBuilder.js';
 import { BaseScene } from './BaseScene.js';
 
 const DEFAULT_MEMORIES = [
@@ -85,7 +87,8 @@ export class ChristmasTreeScene extends BaseScene {
 
     this.starMat = null;
     this.auroraMat = null;
-    this.topStar = null;
+    this.snowMat = null;
+    this.heroTree = null;
 
     this.orbitAngle = 0;
     this.activeLightboxIdx = -1;
@@ -104,6 +107,7 @@ export class ChristmasTreeScene extends BaseScene {
     this._buildSkyAndAurora();
     this._buildTreeStructure();
     this._buildPhotoBaubles();
+    this._buildAmbientSnow();
     this._mountHud();
 
     const canvas = this.context.engine?.canvas;
@@ -146,66 +150,38 @@ export class ChristmasTreeScene extends BaseScene {
 
   _buildTreeStructure() {
     this.scene.add(this.treeGroup);
+    this.heroTree = buildRealisticHeroTree({ scale: 1.0, withGifts: true, withBase: true });
+    this.treeGroup.add(this.heroTree.group);
+  }
 
-    // Đế tuyết tròn
-    const baseSnow = new THREE.Mesh(
-      new THREE.CylinderGeometry(3.2, 3.6, 0.32, 36),
-      new THREE.MeshStandardMaterial({ color: '#dde9f8', roughness: 0.85 })
-    );
-    baseSnow.position.y = -0.15;
-    this.treeGroup.add(baseSnow);
-
-    const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.38, 1.1, 10),
-      new THREE.MeshStandardMaterial({ color: '#3b281c', roughness: 0.9 })
-    );
-    trunk.position.y = 0.45;
-    this.treeGroup.add(trunk);
-
-    const pineMat = new THREE.MeshStandardMaterial({ color: '#113830', roughness: 0.78 });
-    const snowTipMat = new THREE.MeshStandardMaterial({ color: '#eef6ff', roughness: 0.75 });
-
-    const tiers = [
-      { r: 1.85, h: 1.55, y: 1.35 },
-      { r: 1.5, h: 1.4, y: 2.25 },
-      { r: 1.15, h: 1.25, y: 3.1 },
-      { r: 0.78, h: 1.05, y: 3.85 }
-    ];
-
-    tiers.forEach((t) => {
-      const cone = new THREE.Mesh(new THREE.ConeGeometry(t.r, t.h, 16), pineMat);
-      cone.position.y = t.y;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(t.r * 0.48, t.h * 0.42, 16), snowTipMat);
-      cap.position.y = t.y + t.h * 0.3;
-      this.treeGroup.add(cone, cap);
-    });
-
-    // Ngôi sao vàng trên đỉnh cây thông
-    this.topStar = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.32, 0),
-      new THREE.MeshStandardMaterial({
-        color: '#fff1b8',
-        emissive: '#ffbe4d',
-        emissiveIntensity: 2.5,
-        roughness: 0.2,
-        metalness: 0.85
-      })
-    );
-    this.topStar.position.y = 4.65;
-    this.treeGroup.add(this.topStar);
-
-    // Đèn cổ tích xoắn quanh cây
-    const bulbGeo = new THREE.SphereGeometry(0.045, 6, 6);
-    const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffe29c' });
-    for (let i = 0; i < 48; i += 1) {
-      const t = i / 47;
-      const y = 0.8 + t * 3.35;
-      const r = 1.78 * (1 - t * 0.78) + 0.06;
-      const ang = t * Math.PI * 10;
-      const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-      bulb.position.set(Math.cos(ang) * r, y, Math.sin(ang) * r);
-      this.treeGroup.add(bulb);
+  _buildAmbientSnow() {
+    const count = 180;
+    const quad = new THREE.PlaneGeometry(1, 1);
+    const seeds = new Float32Array(count * 4);
+    const prng = createPRNG('hero_tree_snow_v1');
+    for (let i = 0; i < count; i += 1) {
+      seeds[i * 4] = prng();
+      seeds[i * 4 + 1] = prng() * Math.PI * 2;
+      seeds[i * 4 + 2] = prng();
+      seeds[i * 4 + 3] = 0.5 + prng() * 0.9;
     }
+    quad.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
+    this.snowMat = createSnowParticlesMaterial({
+      size: 0.085,
+      opacity: 0.72,
+      areaRadius: 6.5,
+      areaHeight: 8.5,
+      yOffset: 2.2,
+      fallSpeed: 0.55,
+      globeClip: 0.0,
+      softness: 0.55
+    });
+    const snowInst = new THREE.InstancedMesh(quad, this.snowMat, count);
+    snowInst.frustumCulled = false;
+    const id = new THREE.Matrix4();
+    for (let i = 0; i < count; i += 1) snowInst.setMatrixAt(i, id);
+    snowInst.instanceMatrix.needsUpdate = true;
+    this.scene.add(snowInst);
   }
 
   _buildPhotoBaubles() {
@@ -244,7 +220,7 @@ export class ChristmasTreeScene extends BaseScene {
       const mem = this.memories[i];
       const frac = (i + 0.5) / total;
       const y = 1.05 + frac * 2.85;
-      const radius = 1.72 * (1 - frac * 0.72) + 0.14;
+      const radius = 1.88 * (1 - frac * 0.68) + 0.24;
       const angle = i * 1.95;
 
       const mat = new THREE.MeshStandardMaterial({
@@ -324,6 +300,17 @@ export class ChristmasTreeScene extends BaseScene {
     if (hits.length > 0) {
       const idx = hits[0].object.userData.memoryIndex;
       this._openMemoryLightbox(idx);
+      return;
+    }
+
+    if (this.heroTree && this.heroTree.starHitMesh) {
+      const starHits = this.raycaster.intersectObject(this.heroTree.starHitMesh, false);
+      if (starHits.length > 0) {
+        this.heroTree.pulseWave();
+        Haptics.lantern();
+        if (this.audio) this.audio.playLanternChime(4);
+        if (this.hud) this.hud.showToast('Ngôi sao Bethlehem vừa thắp sáng cả cây thông kỷ niệm!');
+      }
     }
   }
 
@@ -390,7 +377,8 @@ export class ChristmasTreeScene extends BaseScene {
     if (this.context.sensors) this.context.sensors.update(dt);
     if (this.starMat) this.starMat.uniforms.uTime.value = elapsed;
     if (this.auroraMat) this.auroraMat.uniforms.uTime.value = elapsed;
-    if (this.topStar) this.topStar.rotation.y = elapsed * 1.1;
+    if (this.snowMat) this.snowMat.uniforms.uTime.value = elapsed;
+    if (this.heroTree) this.heroTree.update(dt, elapsed);
 
     const p = this.context.sensors ? this.context.sensors.getParallax() : { x: 0, y: 0 };
     if (this.activeLightboxIdx < 0) {
@@ -410,6 +398,7 @@ export class ChristmasTreeScene extends BaseScene {
     this._closeLightbox(true);
     const canvas = this.context.engine?.canvas;
     if (canvas) canvas.removeEventListener('pointerup', this._onPointerUp);
+    if (this.heroTree) this.heroTree.dispose();
     super.dispose();
   }
 }

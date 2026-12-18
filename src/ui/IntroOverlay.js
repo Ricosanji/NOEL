@@ -18,12 +18,13 @@ function formatVietnameseDate(isoDate) {
 }
 
 export class IntroOverlay {
-  constructor(root, { audio, cinemaSfx, transition, sensors, onComplete }) {
+  constructor(root, { audio, cinemaSfx, transition, sensors, onStagePermissions, onComplete }) {
     this.root = root;
     this.audio = audio;
     this.cinemaSfx = cinemaSfx;
     this.transition = transition;
     this.sensors = sensors;
+    this.onStagePermissions = onStagePermissions;
     this.onComplete = onComplete;
 
     this.el = null;
@@ -192,9 +193,13 @@ export class IntroOverlay {
     }
     if (this.cinemaSfx) {
       this.cinemaSfx.playIntroReveal();
+      this.cinemaSfx.playPortalChime();
     }
     if (this.transition) {
       this.transition.flashFlare();
+    }
+    if (typeof this.onStagePermissions === 'function') {
+      this.onStagePermissions();
     }
 
     await gsap.to(this.stageMain, {
@@ -239,7 +244,7 @@ export class IntroOverlay {
     if (this.el) {
       await gsap.to(this.el, {
         opacity: 0,
-        duration: 0.55,
+        duration: 0.34,
         ease: 'power2.inOut'
       });
     }

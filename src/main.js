@@ -56,6 +56,7 @@ function bootstrap() {
   let engine;
   try {
     engine = new Engine(canvas, qualityManager);
+    transition.setEngine(engine);
   } catch (err) {
     dismissBootLoader();
     uiRoot.innerHTML = `
@@ -107,7 +108,8 @@ function bootstrap() {
         onBlizzard: (fromShake) => ui.handleBlizzardNotice(fromShake),
         onMoonCharge: (progress) => ui.handleMoonCharge(progress),
         onMoonEasterEgg: () => ui.handleMoonEasterEgg(),
-        onSantaTap: () => ui.handleSantaTap()
+        onSantaTap: () => ui.handleSantaTap(),
+        onVillageToyTap: (toyType) => ui.handleVillageToyTap(toyType)
       })
   );
 

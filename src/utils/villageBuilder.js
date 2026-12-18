@@ -1,9 +1,11 @@
+import gsap from 'gsap';
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { createIceLakeMaterial } from '../shaders/iceLakeShader.js';
 import { createSnowGlobeGlassMaterial } from '../shaders/snowGlobeGlassShader.js';
 import { normalizeNameForStars } from './constellationBuilder.js';
 import { createPRNG, smoothstep } from './math.js';
+import { buildRealisticHeroTree, createSculptedPineGeometries } from './treeBuilder.js';
 
 function createNameplateTexture(nameText) {
   const w = 512;
@@ -402,9 +404,28 @@ export function buildSnowGlobeVillage() {
   villageGroup.add(windmill);
 
   // Hai người tuyết dễ thương bên bờ hồ băng
+  const snowmen = [];
+  const interactiveTargets = [];
+  const toyHitGeo = new THREE.SphereGeometry(0.42, 8, 8);
+  const toyHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+
+  const addToyTarget = (parent, toyType, pos = [0, 0.25, 0], scale = 1) => {
+    const hm = new THREE.Mesh(toyHitGeo, toyHitMat);
+    hm.position.set(...pos);
+    hm.scale.setScalar(scale);
+    hm.userData = { toyType };
+    parent.add(hm);
+    interactiveTargets.push(hm);
+  };
+
+  addToyTarget(chapel, 'chapel', [0, 0.9, 0], 1.25);
+  addToyTarget(windmill, 'windmill', [0, 0.65, 0], 1.15);
+  addToyTarget(lakeMesh, 'lake', [0, 0.2, 0], 1.8);
+
   const createSnowman = (sx, sz, rotY) => {
     const sm = new THREE.Group();
-    sm.position.set(sx, getTerrainHeight(sx, sz) - 0.02, sz);
+    const baseY = getTerrainHeight(sx, sz) - 0.02;
+    sm.position.set(sx, baseY, sz);
     sm.rotation.y = rotY;
 
     const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), materials.chaletRoofSnow);
@@ -425,10 +446,123 @@ export function buildSnowGlobeVillage() {
     hatTop.position.y = 0.43;
 
     sm.add(b1, b2, b3, scarf, nose, hatBrim, hatTop);
+    addToyTarget(sm, 'snowman', [0, 0.26, 0], 0.9);
     villageGroup.add(sm);
+    snowmen.push({ group: sm, baseY });
   };
   createSnowman(-1.12, 0.92, 0.65);
   createSnowman(0.95, 1.38, -0.55);
+
+  // Cây thông Giáng Sinh chân thực giữa quảng trường làng
+  const villageTree = buildRealisticHeroTree({ scale: 0.25, withGifts: true, withBase: false });
+  villageTree.group.position.set(0.24, getTerrainHeight(0.24, -0.78) - 0.02, -0.78);
+  addToyTarget(villageTree.group, 'village_tree', [0, 2.2, 0], 4.2);
+  villageGroup.add(villageTree.group);
+
+  // 6 Đèn đường cổ tích quanh lối đi & đống lửa trại ấm áp bên bờ hồ
+  const lampCoords = [
+    [-0.95, -0.52],
+    [-0.18, -0.95],
+    [0.68, -0.58],
+    [1.35, 0.16],
+    [-1.48, 0.42],
+    [-0.45, 1.68]
+  ];
+  const lampPostGeo = new THREE.CylinderGeometry(0.012, 0.016, 0.26, 6);
+  const lampBulbGeo = new THREE.SphereGeometry(0.032, 6, 6);
+  lampCoords.forEach(([lx, lz]) => {
+    const post = new THREE.Mesh(lampPostGeo, materials.pedestalDark);
+    const y = getTerrainHeight(lx, lz);
+    post.position.set(lx, y + 0.12, lz);
+    const bulb = new THREE.Mesh(lampBulbGeo, materials.windowGlow);
+    bulb.position.set(lx, y + 0.26, lz);
+    villageGroup.add(post, bulb);
+  });
+
+  // Đống lửa trại bập bùng bên bờ hồ băng
+  const campfire = new THREE.Group();
+  campfire.position.set(-0.88, getTerrainHeight(-0.88, 1.44), 1.44);
+  for (let i = 0; i < 4; i += 1) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.18, 5), materials.timber);
+    log.rotation.z = Math.PI / 2;
+    log.rotation.y = (i * Math.PI) / 4;
+    log.position.y = 0.015;
+    campfire.add(log);
+  }
+  const flameMat = new THREE.MeshBasicMaterial({ color: '#ffae42', transparent: true, opacity: 0.92 });
+  const flame1 = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.14, 6), flameMat);
+  flame1.position.y = 0.08;
+  const flame2 = new THREE.Mesh(
+    new THREE.ConeGeometry(0.028, 0.1, 6),
+    new THREE.MeshBasicMaterial({ color: '#fff0a8', transparent: true, opacity: 0.95 })
+  );
+  flame2.position.y = 0.07;
+  campfire.add(flame1, flame2);
+  villageGroup.add(campfire);
+
+  // Tàu hỏa hơi nước Bắc Âu chạy vòng quanh ngôi làng tuyết
+  const trackPts = [];
+  const trackSegs = 28;
+  for (let i = 0; i < trackSegs; i += 1) {
+    const a = (i / trackSegs) * Math.PI * 2;
+    const rx = Math.cos(a) * 2.68;
+    const rz = Math.sin(a) * 2.58;
+    trackPts.push(new THREE.Vector3(rx, getTerrainHeight(rx, rz) + 0.025, rz));
+  }
+  const trainCurve = new THREE.CatmullRomCurve3(trackPts, true, 'centripetal', 0.5);
+  const railTubeGeo = new THREE.TubeGeometry(trainCurve, 72, 0.016, 5, true);
+  const railMesh = new THREE.Mesh(railTubeGeo, materials.pedestalGold);
+  villageGroup.add(railMesh);
+
+  const loco = new THREE.Group();
+  const locoBoiler = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.24, 10), materials.crimson);
+  locoBoiler.rotation.x = Math.PI / 2;
+  locoBoiler.position.set(0, 0.09, 0.04);
+  const locoCab = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.17, 0.14), materials.crimson);
+  locoCab.position.set(0, 0.11, -0.11);
+  const locoRoof = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.025, 0.16), materials.pedestalGold);
+  locoRoof.position.set(0, 0.2, -0.11);
+  const locoFunnel = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.018, 0.1, 7), materials.pedestalDark);
+  locoFunnel.position.set(0, 0.18, 0.11);
+  const locoLamp = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), materials.windowGlow);
+  locoLamp.position.set(0, 0.1, 0.17);
+  loco.add(locoBoiler, locoCab, locoRoof, locoFunnel, locoLamp);
+  addToyTarget(loco, 'train', [0, 0.12, 0], 0.85);
+  villageGroup.add(loco);
+
+  const carriages = [];
+  for (let c = 0; c < 2; c += 1) {
+    const car = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.13, 0.24),
+      c === 0 ? materials.pineFoliage : materials.chaletWall
+    );
+    body.position.y = 0.09;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.025, 0.25), materials.chaletRoofSnow);
+    roof.position.y = 0.165;
+    const carWin = new THREE.Mesh(new THREE.BoxGeometry(0.146, 0.055, 0.16), materials.windowGlow);
+    carWin.position.y = 0.1;
+    car.add(body, roof, carWin);
+    villageGroup.add(car);
+    carriages.push(car);
+  }
+
+  // Khói hơi nước từ ống khói đầu tàu hỏa (InstancedMesh)
+  const steamCount = 12;
+  const steamGeo = new THREE.SphereGeometry(0.036, 6, 6);
+  const steamMat = new THREE.MeshBasicMaterial({ color: '#eef6ff', transparent: true, opacity: 0.45, depthWrite: false });
+  const steamInst = new THREE.InstancedMesh(steamGeo, steamMat, steamCount);
+  steamInst.frustumCulled = false;
+  const steamPuffs = [];
+  const trainDummy = new THREE.Object3D();
+  for (let i = 0; i < steamCount; i += 1) {
+    trainDummy.position.set(0, -10, 0);
+    trainDummy.updateMatrix();
+    steamInst.setMatrixAt(i, trainDummy.matrix);
+    steamPuffs.push({ x: 0, y: -10, z: 0, life: (i / steamCount) * 1.1, maxLife: 1.1 });
+  }
+  steamInst.instanceMatrix.needsUpdate = true;
+  villageGroup.add(steamInst);
 
   // Hai người trượt băng lướt vòng số 8 trên mặt hồ băng
   const skaters = [];
@@ -484,14 +618,10 @@ export function buildSnowGlobeVillage() {
     villageGroup.add(bulb);
   }
 
-  // 5. Rừng thông phủ tuyết bằng InstancedMesh (3 draw calls duy nhất)
+  // 5. Rừng thông phủ tuyết tỉa tán rủ chân thực bằng InstancedMesh (3 draw calls duy nhất)
   const treeCount = 42;
-  const trunkGeo = new THREE.CylinderGeometry(0.045, 0.065, 0.24, 6);
-  trunkGeo.translate(0, 0.12, 0);
-  const pineLowerGeo = new THREE.ConeGeometry(0.28, 0.56, 7);
-  pineLowerGeo.translate(0, 0.46, 0);
-  const pineSnowGeo = new THREE.ConeGeometry(0.21, 0.38, 7);
-  pineSnowGeo.translate(0, 0.72, 0);
+  const { trunkGeo, foliageGeo: pineLowerGeo, snowCapGeo: pineSnowGeo } =
+    createSculptedPineGeometries();
 
   const trunksInst = new THREE.InstancedMesh(trunkGeo, materials.pineTrunk, treeCount);
   const pinesInst = new THREE.InstancedMesh(pineLowerGeo, materials.pineFoliage, treeCount);
@@ -643,32 +773,117 @@ export function buildSnowGlobeVillage() {
   glassMesh.renderOrder = 10;
   root.add(glassMesh);
 
+  let trainU = 0.12;
+  let trainBoost = 0;
+  let windmillBoost = 0;
+  let skaterBoost = 0;
+  let chapelBoost = 0;
+  const trainPosTmp = new THREE.Vector3();
+  const trainLookTmp = new THREE.Vector3();
+  const funnelWorldTmp = new THREE.Vector3();
+
   return {
     root,
     lanterns,
     lanternHitTargets,
+    interactiveTargets,
     iceLakeMat,
     glassMat,
+    triggerToyReaction(toyType) {
+      if (toyType === 'train') trainBoost = 3.5;
+      else if (toyType === 'windmill') windmillBoost = 3.4;
+      else if (toyType === 'lake') skaterBoost = 3.4;
+      else if (toyType === 'chapel') chapelBoost = 3.0;
+      else if (toyType === 'village_tree') villageTree.pulseWave();
+      else if (toyType === 'snowman') {
+        snowmen.forEach((s, idx) => {
+          gsap.killTweensOf(s.group.position);
+          gsap.killTweensOf(s.group.rotation);
+          gsap.fromTo(
+            s.group.position,
+            { y: s.baseY },
+            { y: s.baseY + 0.18, duration: 0.24, yoyo: true, repeat: 3, delay: idx * 0.08, ease: 'power2.out' }
+          );
+          gsap.to(s.group.rotation, { y: s.group.rotation.y + Math.PI * 2, duration: 0.85, ease: 'back.out(1.2)' });
+        });
+      }
+    },
     update(dt, elapsed) {
-      windmillHub.rotation.z = elapsed * 0.85;
-      finialStar.rotation.y = elapsed * 0.9;
+      if (trainBoost > 0) trainBoost = Math.max(0, trainBoost - dt);
+      if (windmillBoost > 0) windmillBoost = Math.max(0, windmillBoost - dt);
+      if (skaterBoost > 0) skaterBoost = Math.max(0, skaterBoost - dt);
+      if (chapelBoost > 0) chapelBoost = Math.max(0, chapelBoost - dt);
+
+      windmillHub.rotation.z += dt * (0.85 + windmillBoost * 1.15);
+      finialStar.rotation.y += dt * (0.9 + chapelBoost * 2.2);
+      finialStar.scale.setScalar(1.0 + (chapelBoost > 0 ? Math.sin(elapsed * 12) * 0.2 + 0.25 : 0));
+
+      // Cây thông giữa quảng trường & đống lửa trại bập bùng
+      villageTree.update(dt, elapsed);
+      const flicker = 0.85 + Math.sin(elapsed * 17.0) * 0.18 + Math.cos(elapsed * 23.0) * 0.1;
+      flame1.scale.set(1, flicker, 1);
+      flame2.scale.set(1, 0.85 + Math.cos(elapsed * 21.0) * 0.22, 1);
+
+      // Tàu hỏa hơi nước chạy vòng quanh đường ray làng
+      const trainSpeed = 0.048 + (trainBoost > 0 ? 0.065 : 0);
+      trainU = (trainU + dt * trainSpeed) % 1.0;
+      trainCurve.getPointAt(trainU, trainPosTmp);
+      trainCurve.getPointAt((trainU + 0.015) % 1.0, trainLookTmp);
+      loco.position.copy(trainPosTmp);
+      loco.lookAt(trainLookTmp);
+
+      for (let c = 0; c < carriages.length; c += 1) {
+        const cu = (trainU - (c + 1) * 0.024 + 1.0) % 1.0;
+        trainCurve.getPointAt(cu, trainPosTmp);
+        trainCurve.getPointAt((cu + 0.015) % 1.0, trainLookTmp);
+        carriages[c].position.copy(trainPosTmp);
+        carriages[c].lookAt(trainLookTmp);
+      }
+
+      // Khói hơi nước bốc lên từ ống khói đầu tàu
+      locoFunnel.getWorldPosition(funnelWorldTmp);
+      villageGroup.worldToLocal(funnelWorldTmp);
+      for (let i = 0; i < steamCount; i += 1) {
+        const sp = steamPuffs[i];
+        sp.life += dt * (trainBoost > 0 ? 1.55 : 1.0);
+        if (sp.life >= sp.maxLife) {
+          sp.life = 0;
+          sp.x = funnelWorldTmp.x;
+          sp.y = funnelWorldTmp.y + 0.05;
+          sp.z = funnelWorldTmp.z;
+        } else {
+          sp.y += dt * 0.42;
+        }
+        const frac = sp.life / sp.maxLife;
+        trainDummy.position.set(sp.x, sp.y, sp.z);
+        trainDummy.scale.setScalar(Math.max(0.05, (0.45 + frac * 1.1) * (1 - frac * 0.55)));
+        trainDummy.updateMatrix();
+        steamInst.setMatrixAt(i, trainDummy.matrix);
+      }
+      steamInst.instanceMatrix.needsUpdate = true;
 
       // Hai người trượt băng lượn vòng số 8 dịu dàng trên mặt hồ (0.05, 0.65)
+      const skMul = skaterBoost > 0 ? 1.85 : 1.0;
       for (let i = 0; i < skaters.length; i += 1) {
         const s = skaters[i];
-        const a = elapsed * s.speed + s.phase;
+        const a = elapsed * s.speed * skMul + s.phase;
         const x = 0.05 + Math.sin(a) * 0.88;
         const z = 0.65 + Math.sin(a * 2.0) * 0.44;
-        const dx = Math.cos(a) * 0.88 * s.speed;
-        const dz = Math.cos(a * 2.0) * 0.88 * s.speed;
+        const dx = Math.cos(a) * 0.88 * s.speed * skMul;
+        const dz = Math.cos(a * 2.0) * 0.88 * s.speed * skMul;
         s.group.position.set(x, 0.06, z);
-        s.group.rotation.y = Math.atan2(dx, dz);
+        s.group.rotation.y = Math.atan2(dx, dz) + (skaterBoost > 0 ? elapsed * 8.0 : 0);
         s.group.rotation.z = Math.sin(a * 2.0) * 0.08;
       }
     },
     dispose() {
       glowTex.dispose();
       plateTex.dispose();
+      villageTree.dispose();
+      snowmen.forEach((s) => {
+        gsap.killTweensOf(s.group.position);
+        gsap.killTweensOf(s.group.rotation);
+      });
       root.traverse((obj) => {
         if (obj.geometry) obj.geometry.dispose();
         if (obj.material) {

@@ -71,16 +71,42 @@ function buildTransitionWhooshUrl() {
 
 function buildWarpDiveUrl() {
   const sr = 22050;
-  const dur = 1.45;
+  const dur = 2.4;
   const out = new Float32Array(Math.floor(sr * dur));
   let phase = 0;
+  let subPhase = 0;
   for (let i = 0; i < out.length; i += 1) {
     const t = i / sr;
-    const f = 140 + (t / dur) * 520;
+    const norm = t / dur;
+    // Tiếng cổng không gian tăng dần tần số + âm bass trầm vang ở điểm bùng nổ
+    const f = 95 + Math.pow(norm, 1.65) * 680;
     phase += (2 * Math.PI * f) / sr;
-    const env = Math.sin((Math.PI * t) / dur);
-    const bell = Math.sin(2 * Math.PI * 880 * t) * Math.exp(-t * 2.8) * 0.12;
-    out[i] = Math.sin(phase) * env * 0.16 + bell;
+    subPhase += (2 * Math.PI * (f * 0.5)) / sr;
+    const env = Math.sin(Math.PI * Math.min(1, norm));
+    const swell = Math.exp(-Math.pow((norm - 0.55) * 3.8, 2));
+    const chord =
+      (Math.sin(2 * Math.PI * 523.25 * t) +
+        Math.sin(2 * Math.PI * 659.25 * t) +
+        Math.sin(2 * Math.PI * 783.99 * t)) *
+      0.048 *
+      swell;
+    out[i] = Math.sin(phase) * env * 0.14 + Math.sin(subPhase) * swell * 0.12 + chord;
+  }
+  return encodeWavBlob(out, sr);
+}
+
+function buildPortalChimeUrl() {
+  const sr = 22050;
+  const dur = 1.6;
+  const out = new Float32Array(Math.floor(sr * dur));
+  const freqs = [392.0, 493.88, 587.33, 783.99, 987.77];
+  for (let k = 0; k < freqs.length; k += 1) {
+    const st = Math.floor(k * 0.065 * sr);
+    for (let i = 0; i < out.length - st; i += 1) {
+      const t = i / sr;
+      const env = Math.min(1, t / 0.03) * Math.exp(-t * 2.1);
+      out[st + i] += Math.sin(2 * Math.PI * freqs[k] * t) * env * 0.095;
+    }
   }
   return encodeWavBlob(out, sr);
 }
@@ -105,12 +131,18 @@ export class CinemaSFX {
     this.initialized = true;
     this._reg('introReveal', buildIntroRevealUrl(), 0.46);
     this._reg('whoosh', buildTransitionWhooshUrl(), 0.42);
-    this._reg('warpDive', buildWarpDiveUrl(), 0.48);
+    this._reg('warpDive', buildWarpDiveUrl(), 0.5);
+    this._reg('portalChime', buildPortalChimeUrl(), 0.46);
   }
 
   playIntroReveal() {
     this.ensureInit();
     this.sounds.introReveal?.play();
+  }
+
+  playPortalChime() {
+    this.ensureInit();
+    this.sounds.portalChime?.play();
   }
 
   playTransitionWhoosh() {

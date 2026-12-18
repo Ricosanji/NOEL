@@ -19,9 +19,11 @@ const ROUTE_CHAPTERS = {
  * màn sương cực quang kèm tiêu đề chương (chapter card) và vệt sáng anamorphic.
  */
 export class CinematicTransition {
-  constructor({ qualityManager, cinemaSfx } = {}) {
+  constructor({ qualityManager, cinemaSfx, engine = null } = {}) {
     this.qualityManager = qualityManager;
     this.cinemaSfx = cinemaSfx;
+    this.engine = engine;
+    this.gpuState = { progress: 0, mode: 0 };
 
     this.rootEl = null;
     this.barTop = null;
@@ -70,6 +72,16 @@ export class CinematicTransition {
     return Boolean(this.qualityManager && this.qualityManager.isReducedEffects());
   }
 
+  setEngine(engine) {
+    this.engine = engine;
+  }
+
+  _syncGpu() {
+    if (this.engine && typeof this.engine.setTransitionState === 'function') {
+      this.engine.setTransitionState(this.gpuState);
+    }
+  }
+
   setLetterbox(enabled, duration = 0.7) {
     this.mount();
     const targetH = enabled && !this._isReduced() ? '6.6dvh' : '0px';
@@ -104,6 +116,8 @@ export class CinematicTransition {
     this.mount();
     const reduced = this._isReduced();
     const chapter = ROUTE_CHAPTERS[nextRoute];
+    const isPortalDive = prevRoute === 'intro' && nextRoute === 'hub';
+    const gpuMode = isPortalDive ? 0 : nextRoute.startsWith('game:') ? 1 : 2;
 
     if (chapter) {
       this.kickerEl.textContent = chapter.kicker;
@@ -112,7 +126,7 @@ export class CinematicTransition {
     }
 
     if (!reduced && this.cinemaSfx) {
-      if (prevRoute === 'intro' && nextRoute === 'hub') {
+      if (isPortalDive) {
         this.cinemaSfx.playWarpDive();
       } else {
         this.cinemaSfx.playTransitionWhoosh();
@@ -122,22 +136,78 @@ export class CinematicTransition {
     this.setLetterbox(true, reduced ? 0.18 : 0.45);
     if (!reduced) this.flashFlare();
 
-    const tl = gsap.timeline();
-    tl.to(this.veil, {
-      opacity: 1,
-      duration: reduced ? 0.2 : 0.46,
-      ease: 'power2.inOut'
-    });
+    gsap.killTweensOf([this.gpuState, this.veil, this.card]);
+    this.gpuState.progress = 0;
+    this.gpuState.mode = gpuMode;
+    this._syncGpu();
 
-    if (chapter && !reduced) {
-      tl.fromTo(
-        this.card,
-        { opacity: 0, y: 12, scale: 0.95 },
-        { opacity: 1, y: 0, scale: 1, duration: 0.42, ease: 'power3.out' },
-        '-=0.18'
-      );
-    } else {
+    if (reduced) {
       gsap.set(this.card, { opacity: 0 });
+      await gsap.to(this.veil, { opacity: 1, duration: 0.22, ease: 'power2.inOut' });
+      return;
+    }
+
+    const tl = gsap.timeline();
+    if (isPortalDive) {
+      // Để camera lao 3D xuyên Hỗn Thiên Nghi 0.85s đầu, sau đó xoáy cực quang GPU bùng lên tại đỉnh
+      tl.to(
+        this.gpuState,
+        {
+          progress: 1.0,
+          duration: 1.18,
+          ease: 'power2.in',
+          onUpdate: () => this._syncGpu()
+        },
+        0.82
+      );
+      tl.to(
+        this.veil,
+        {
+          opacity: 0.88,
+          duration: 0.85,
+          ease: 'power2.inOut'
+        },
+        1.15
+      );
+      if (chapter) {
+        tl.fromTo(
+          this.card,
+          { opacity: 0, y: 18, scale: 0.86, rotateX: 22 },
+          { opacity: 1, y: 0, scale: 1, rotateX: 0, duration: 0.56, ease: 'power3.out' },
+          1.35
+        );
+      }
+    } else {
+      // Chuyển cảnh game/keepsake: khúc xạ lăng kính pha lê 3D đồng bộ với zoom camera
+      tl.to(
+        this.gpuState,
+        {
+          progress: 1.0,
+          duration: 0.56,
+          ease: 'power2.in',
+          onUpdate: () => this._syncGpu()
+        },
+        0
+      );
+      tl.to(
+        this.veil,
+        {
+          opacity: 0.86,
+          duration: 0.44,
+          ease: 'power2.inOut'
+        },
+        0.14
+      );
+      if (chapter) {
+        tl.fromTo(
+          this.card,
+          { opacity: 0, y: 14, scale: 0.9, rotateX: 16 },
+          { opacity: 1, y: 0, scale: 1, rotateX: 0, duration: 0.38, ease: 'power3.out' },
+          0.2
+        );
+      } else {
+        gsap.set(this.card, { opacity: 0 });
+      }
     }
 
     await tl;
@@ -147,30 +217,52 @@ export class CinematicTransition {
     this.mount();
     const reduced = this._isReduced();
     const keepLetterbox = routeName === 'intro' || routeName === 'feature:finale';
+    const fromPortal = routeName === 'hub';
+
+    gsap.killTweensOf([this.gpuState, this.veil, this.card]);
 
     const tl = gsap.timeline();
     if (!reduced) {
-      tl.to(this.card, {
-        opacity: 0,
-        y: -8,
-        scale: 1.03,
-        duration: 0.34,
-        delay: 0.22,
-        ease: 'power2.in'
-      });
+      tl.to(
+        this.gpuState,
+        {
+          progress: 0.0,
+          duration: fromPortal ? 1.15 : 0.65,
+          ease: 'power3.out',
+          onUpdate: () => this._syncGpu()
+        },
+        0
+      );
+      tl.to(
+        this.card,
+        {
+          opacity: 0,
+          y: -12,
+          scale: 1.06,
+          rotateX: -12,
+          duration: 0.36,
+          delay: fromPortal ? 0.25 : 0.14,
+          ease: 'power2.in'
+        },
+        0
+      );
+    } else {
+      this.gpuState.progress = 0;
+      this._syncGpu();
     }
+
     tl.to(
       this.veil,
       {
         opacity: 0,
-        duration: reduced ? 0.22 : 0.62,
+        duration: reduced ? 0.22 : fromPortal ? 0.88 : 0.56,
         ease: 'power2.out'
       },
-      reduced ? 0 : '-=0.16'
+      reduced ? 0 : fromPortal ? 0.18 : 0.1
     );
 
     if (!keepLetterbox) {
-      this.setLetterbox(false, reduced ? 0.2 : 0.65);
+      this.setLetterbox(false, reduced ? 0.2 : 0.7);
     }
     await tl;
   }
