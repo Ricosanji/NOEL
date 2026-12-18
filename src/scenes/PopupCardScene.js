@@ -51,24 +51,26 @@ function buildSpreadTexts() {
 function createCalligraphyTexture(spread) {
   const w = 512;
   const h = 768;
+  const scale = 2;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = w * scale;
+  c.height = h * scale;
   const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
   ctx.clearRect(0, 0, w, h);
 
-  ctx.fillStyle = '#2d1c15';
+  ctx.fillStyle = '#1b0e08';
   ctx.textAlign = 'center';
-  ctx.font = 'italic 600 34px Georgia, serif';
+  ctx.font = 'italic 700 34px "Cormorant Garamond", Georgia, serif';
   ctx.fillText(spread.greeting, w / 2, 118);
 
-  ctx.font = 'italic 500 24px Georgia, serif';
+  ctx.font = '600 23px "Be Vietnam Pro", Georgia, sans-serif';
   const words = spread.message.split(/\s+/);
   const lines = [];
   let current = '';
   for (let i = 0; i < words.length; i += 1) {
     const test = current ? `${current} ${words[i]}` : words[i];
-    if (ctx.measureText(test).width > w - 112) {
+    if (ctx.measureText(test).width > w - 108) {
       lines.push(current);
       current = words[i];
     } else {
@@ -77,18 +79,19 @@ function createCalligraphyTexture(spread) {
   }
   if (current) lines.push(current);
 
-  let y = 192;
+  let y = 194;
   for (let i = 0; i < Math.min(lines.length, 9); i += 1) {
     ctx.fillText(lines[i], w / 2, y);
-    y += 45;
+    y += 46;
   }
 
-  ctx.fillStyle = '#8b5b22';
-  ctx.font = '600 21px Georgia, serif';
+  ctx.fillStyle = '#754612';
+  ctx.font = '700 21px "Be Vietnam Pro", Georgia, sans-serif';
   ctx.fillText(spread.footer, w / 2, h - 88);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -170,10 +173,12 @@ function paintPolaroidArt(ctx, w, h, spread, loadedImg = null) {
 function createLeftSpreadTexture(spread, idx) {
   const w = 512;
   const h = 768;
+  const scale = 2;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
+  c.width = w * scale;
+  c.height = h * scale;
   const ctx = c.getContext('2d');
+  ctx.scale(scale, scale);
 
   if (idx === 0) {
     const bg = ctx.createRadialGradient(w * 0.5, h * 0.45, 30, w * 0.5, h * 0.45, 420);
@@ -205,12 +210,12 @@ function createLeftSpreadTexture(spread, idx) {
     ctx.fillText('✦', w * 0.5, h * 0.42);
 
     ctx.fillStyle = '#2f1f14';
-    ctx.font = '600 32px Georgia, serif';
-    ctx.fillText('AURORA NOËL', w * 0.5, 132);
+    ctx.font = '600 26px "Be Vietnam Pro", Georgia, serif';
+    ctx.fillText('BẦU TRỜI CỦA HAI TA', w * 0.5, 132);
 
     ctx.fillStyle = '#7c531e';
     ctx.font = 'italic 24px Georgia, serif';
-    ctx.fillText('Bầu Trời Của Hai Ta', w * 0.5, 178);
+    ctx.fillText('Đêm Giáng Sinh Kỷ Niệm', w * 0.5, 178);
 
     ctx.fillStyle = '#3a2417';
     ctx.font = 'italic 600 28px Georgia, serif';
@@ -225,6 +230,7 @@ function createLeftSpreadTexture(spread, idx) {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
 
   if (spread.photoUrl && idx > 0) {
     const img = new Image();
@@ -291,10 +297,12 @@ export class PopupCardScene extends BaseScene {
   }
 
   _setupLights() {
-    this.scene.add(new THREE.HemisphereLight('#8cb8ff', '#1a1b2c', 0.94));
-    const warm = new THREE.PointLight('#ffd48a', 3.2, 14);
-    warm.position.set(0, 2.2, 3.2);
-    this.scene.add(warm);
+    this.scene.add(new THREE.HemisphereLight('#9cc4ff', '#22263c', 1.15));
+    const warm = new THREE.PointLight('#ffd48a', 3.4, 15);
+    warm.position.set(0, 2.2, 3.6);
+    const frontFill = new THREE.PointLight('#e8f4ff', 2.2, 14);
+    frontFill.position.set(-1.5, 1.4, 4.2);
+    this.scene.add(warm, frontFill);
   }
 
   _buildSkyAndSnow() {
@@ -342,55 +350,84 @@ export class PopupCardScene extends BaseScene {
   }
 
   _buildDioramas(goldMat) {
-    // 1. Mô hình Pop-Up 0: Cây thông 3 tầng & hộp quà
+    // 1. Mô hình Pop-Up 0: Cây thông 3 tầng có tuyết, đèn vàng & hộp quà sáng rực
     const d0 = new THREE.Group();
-    const pineMat = new THREE.MeshStandardMaterial({ color: '#14483a', roughness: 0.72 });
-    const snowMat = new THREE.MeshStandardMaterial({ color: '#eef5ff', roughness: 0.78 });
+    const pineMat = new THREE.MeshStandardMaterial({
+      color: '#1b6e56',
+      emissive: '#08291e',
+      emissiveIntensity: 0.45,
+      roughness: 0.6
+    });
+    const snowMat = new THREE.MeshStandardMaterial({ color: '#f2f7ff', roughness: 0.72 });
+    const trunk = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.07, 0.16, 7),
+      new THREE.MeshStandardMaterial({ color: '#543422', roughness: 0.85 })
+    );
+    trunk.position.y = 0.08;
     const tBase = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.42, 8), pineMat);
-    tBase.position.y = 0.24;
+    tBase.position.y = 0.28;
+    const tBaseSnow = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.2, 8), snowMat);
+    tBaseSnow.position.y = 0.39;
     const tMid = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 8), pineMat);
-    tMid.position.y = 0.48;
+    tMid.position.y = 0.52;
+    const tMidSnow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 8), snowMat);
+    tMidSnow.position.y = 0.61;
     const tTop = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 8), pineMat);
-    tTop.position.y = 0.69;
+    tTop.position.y = 0.72;
     const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), goldMat);
-    star.position.y = 0.92;
+    star.position.y = 0.94;
+    const ornamentMat = new THREE.MeshBasicMaterial({ color: '#ffe59c' });
+    const oGeo = new THREE.SphereGeometry(0.026, 6, 6);
+    [
+      [0.2, 0.26, 0.16],
+      [-0.18, 0.3, 0.16],
+      [0.14, 0.5, 0.12],
+      [-0.12, 0.54, 0.12],
+      [0, 0.68, 0.1]
+    ].forEach(([ox, oy, oz]) => {
+      const orb = new THREE.Mesh(oGeo, ornamentMat);
+      orb.position.set(ox, oy, oz);
+      d0.add(orb);
+    });
     const g1 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.11, 0.14),
-      new THREE.MeshStandardMaterial({ color: '#b5283d', roughness: 0.5 })
+      new THREE.BoxGeometry(0.13, 0.1, 0.13),
+      new THREE.MeshStandardMaterial({ color: '#c82e46', roughness: 0.45 })
     );
-    g1.position.set(-0.22, 0.06, 0.16);
+    g1.position.set(-0.22, 0.05, 0.16);
     const g2 = new THREE.Mesh(
-      new THREE.BoxGeometry(0.12, 0.13, 0.12),
-      new THREE.MeshStandardMaterial({ color: '#276480', roughness: 0.5 })
+      new THREE.BoxGeometry(0.11, 0.12, 0.11),
+      new THREE.MeshStandardMaterial({ color: '#2b7699', roughness: 0.45 })
     );
-    g2.position.set(0.21, 0.07, 0.14);
-    d0.add(tBase, tMid, tTop, star, g1, g2);
+    g2.position.set(0.21, 0.06, 0.14);
+    d0.add(trunk, tBase, tBaseSnow, tMid, tMidSnow, tTop, star, g1, g2);
 
     // 2. Mô hình Pop-Up 1: Ngôi nhà gỗ tuyết ấm áp & vầng trăng sao
     const d1 = new THREE.Group();
     const wall = new THREE.Mesh(
-      new THREE.BoxGeometry(0.42, 0.3, 0.36),
-      new THREE.MeshStandardMaterial({ color: '#3b2822', roughness: 0.8 })
+      new THREE.BoxGeometry(0.4, 0.28, 0.34),
+      new THREE.MeshStandardMaterial({ color: '#4d3228', roughness: 0.72 })
     );
-    wall.position.y = 0.16;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.28, 4), snowMat);
+    wall.position.y = 0.15;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.26, 4), snowMat);
     roof.rotation.y = Math.PI / 4;
-    roof.position.y = 0.42;
+    roof.position.y = 0.4;
     const winGlowMat = new THREE.MeshStandardMaterial({
       color: '#ffd98e',
       emissive: '#ffb84d',
       emissiveIntensity: 2.0
     });
     const wFront = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.14), winGlowMat);
-    wFront.position.set(0, 0.16, 0.185);
-    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), winGlowMat);
-    moon.position.set(-0.26, 0.72, -0.08);
+    wFront.position.set(0, 0.15, 0.175);
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), winGlowMat);
+    moon.position.set(-0.24, 0.7, -0.06);
     const chimeStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), goldMat);
-    chimeStar.position.set(0.26, 0.68, -0.06);
+    chimeStar.position.set(0.24, 0.66, -0.05);
     d1.add(wall, roof, wFront, moon, chimeStar);
 
-    // 3. Mô hình Pop-Up 2: Đôi trái tim pha lê & cặp người tuyết dưới cổng sao vàng
+    // 3. Mô hình Pop-Up 2: Đôi trái tim pha lê & cặp người tuyết đứng trên bục tuyết pop-up
     const d2 = new THREE.Group();
+    const snowPad = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.036, 0.36), snowMat);
+    snowPad.position.set(0, 0.02, 0.08);
     const hShape = new THREE.Shape();
     hShape.moveTo(0, -0.18);
     hShape.bezierCurveTo(-0.24, -0.01, -0.22, 0.22, -0.09, 0.22);
@@ -413,17 +450,21 @@ export class PopupCardScene extends BaseScene {
     hRight.position.set(0.14, 0.44, -0.02);
     hRight.rotation.z = -0.14;
 
-    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.02, 8, 28, Math.PI), goldMat);
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.02, 8, 28, Math.PI), goldMat);
     arch.position.set(0, 0.34, -0.04);
-    const sm1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), snowMat);
-    sm1.position.set(-0.18, 0.09, 0.16);
-    const sm2 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), snowMat);
-    sm2.position.set(0.18, 0.085, 0.16);
-    d2.add(hLeft, hRight, arch, sm1, sm2);
+    const sm1 = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), snowMat);
+    sm1.position.set(-0.17, 0.11, 0.15);
+    const sm1Head = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), snowMat);
+    sm1Head.position.set(-0.17, 0.21, 0.15);
+    const sm2 = new THREE.Mesh(new THREE.SphereGeometry(0.072, 10, 10), snowMat);
+    sm2.position.set(0.17, 0.105, 0.15);
+    const sm2Head = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), snowMat);
+    sm2Head.position.set(0.17, 0.2, 0.15);
+    d2.add(snowPad, hLeft, hRight, arch, sm1, sm1Head, sm2, sm2Head);
 
     [d0, d1, d2].forEach((d, idx) => {
-      d.position.set(0, 0.03, -0.56);
-      d.scale.set(1, 0.01, 0.25);
+      d.position.set(0, 0.03, -0.88);
+      d.scale.set(0.85, 0.01, 0.25);
       d.visible = idx === 0;
       this.cardGroup.add(d);
       this.popDioramas.push(d);
@@ -525,7 +566,7 @@ export class PopupCardScene extends BaseScene {
     leafBack.quaternion.setFromEuler(new THREE.Euler(-Math.PI / 2, Math.PI, 0, 'XYZ'));
     leafBack.position.set(pageW * 0.5, -0.011, 0);
 
-    this.turningLeafHinge.position.set(0, 0.025, 0);
+    this.turningLeafHinge.position.set(0, 0.052, 0);
     this.turningLeafHinge.add(leafBody, leafFront, leafBack);
     this.turningLeafHinge.visible = false;
     this.cardGroup.add(this.turningLeafHinge);
@@ -536,7 +577,7 @@ export class PopupCardScene extends BaseScene {
   _mountHud() {
     if (!this.hud) return;
     this.hud.setHeader({
-      title: 'Thiệp Sách Pop-Up 3D',
+      title: 'Thiệp Sách Nổi 3D',
       levelLabel: this.spreads[this.currentSpread].pageLabel,
       metricLabel: 'Chạm trang phải để lật'
     });
@@ -592,7 +633,7 @@ export class PopupCardScene extends BaseScene {
     this.handwritingMat.uniforms.uProgress.value = 0;
     gsap.to(this.handwritingMat.uniforms.uProgress, {
       value: 1.0,
-      duration: 4.0,
+      duration: 1.9,
       ease: 'power1.inOut'
     });
   }
@@ -652,10 +693,10 @@ export class PopupCardScene extends BaseScene {
           swapped = true;
           prevPop.visible = false;
           nextPop.visible = true;
-          nextPop.scale.set(1, 0.01, 0.22);
+          nextPop.scale.set(0.85, 0.01, 0.22);
           gsap.to(nextPop.scale, {
-            y: 1.0,
-            z: 1.0,
+            y: 0.85,
+            z: 0.85,
             duration: 0.85,
             ease: 'back.out(1.6)'
           });
@@ -671,7 +712,7 @@ export class PopupCardScene extends BaseScene {
 
         if (this.hud) {
           this.hud.setHeader({
-            title: 'Thiệp Sách Pop-Up 3D',
+            title: 'Thiệp Sách Nổi 3D',
             levelLabel: this.spreads[nextIdx].pageLabel,
             metricLabel: 'Chạm trang để lật tiếp'
           });
@@ -693,12 +734,12 @@ export class PopupCardScene extends BaseScene {
     activePop.scale.set(1, 0.01, 0.25);
 
     gsap.to(this.leftPageHinge.rotation, { z: -0.16, duration: 1.25, ease: 'power3.out' });
-    gsap.to(activePop.scale, { y: 1.0, z: 1.0, duration: 1.1, delay: 0.35, ease: 'back.out(1.6)' });
+    gsap.to(activePop.scale, { y: 0.85, z: 0.85, duration: 1.1, delay: 0.35, ease: 'back.out(1.6)' });
     if (this.handwritingMat) {
       gsap.to(this.handwritingMat.uniforms.uProgress, {
         value: 1.0,
-        duration: 4.2,
-        delay: 0.75,
+        duration: 2.0,
+        delay: 0.65,
         ease: 'power1.inOut'
       });
     }
@@ -733,12 +774,12 @@ export class PopupCardScene extends BaseScene {
 
     ctx.fillStyle = '#ffe5a3';
     ctx.textAlign = 'center';
-    ctx.font = '600 54px Georgia, serif';
-    ctx.fillText('AURORA NOËL', w / 2, 220);
+    ctx.font = '600 46px "Be Vietnam Pro", Georgia, serif';
+    ctx.fillText('BẦU TRỜI CỦA HAI TA', w / 2, 220);
 
-    ctx.font = 'italic 40px Georgia, serif';
+    ctx.font = 'italic 38px Georgia, serif';
     ctx.fillStyle = '#d9ecf8';
-    ctx.fillText(`Chòm sao ${normalizeNameForStars(CONFIG.NAME)} · Bầu Trời Của Hai Ta`, w / 2, 290);
+    ctx.fillText(`Chòm sao ${normalizeNameForStars(CONFIG.NAME)} · Đêm Giáng Sinh Kỷ Niệm`, w / 2, 290);
 
     ctx.fillStyle = '#f5eedc';
     ctx.fillRect(110, 440, w - 220, 1120);
@@ -777,16 +818,16 @@ export class PopupCardScene extends BaseScene {
         return;
       }
       if (navigator.share && navigator.canShare) {
-        const file = new File([blob], 'aurora-noel-thiep.png', { type: 'image/png' });
+        const file = new File([blob], 'thiep-giang-sinh.png', { type: 'image/png' });
         if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: 'Thiệp AURORA NOËL', files: [file] });
+          await navigator.share({ title: 'Thiệp Giáng Sinh · Bầu Trời Của Hai Ta', files: [file] });
           return;
         }
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'aurora-noel-thiep.png';
+      a.download = 'thiep-giang-sinh.png';
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
       if (this.hud) this.hud.showToast('Đã lưu ảnh thiệp Giáng Sinh!');

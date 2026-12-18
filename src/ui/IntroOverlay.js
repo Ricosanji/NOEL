@@ -35,11 +35,11 @@ export class IntroOverlay {
 
   _buildTitleChars(text) {
     return [...text]
-      .map((ch) =>
-        ch === ' '
-          ? '<span class="intro-title-space">&nbsp;</span>'
-          : `<span class="intro-title-char">${ch}</span>`
-      )
+      .map((ch) => {
+        if (ch === '\n') return '<br />';
+        if (ch === ' ') return '<span class="intro-title-space">&nbsp;</span>';
+        return `<span class="intro-title-char">${ch}</span>`;
+      })
       .join('');
   }
 
@@ -68,9 +68,9 @@ export class IntroOverlay {
         <p class="intro-kicker">KỶ NIỆM ${formattedDate} · ${CONFIG.LOCATION.label.toUpperCase()}</p>
         <div class="intro-title-wrap">
           <span class="intro-flare-line" aria-hidden="true"></span>
-          <h1 class="intro-title" style="opacity:1;">${this._buildTitleChars('AURORA NOËL')}</h1>
+          <h1 class="intro-title" style="opacity:1;">${this._buildTitleChars('BẦU TRỜI\nCỦA HAI TA')}</h1>
         </div>
-        <p class="intro-subtitle">Bầu Trời Của Hai Ta</p>
+        <p class="intro-subtitle">Đêm Giáng Sinh Của Riêng Hai Mình</p>
 
         <div class="intro-dedication glass-panel">
           <p class="intro-recipient">Dành riêng cho ${CONFIG.NAME}</p>

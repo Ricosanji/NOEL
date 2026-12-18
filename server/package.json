@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Real-time Socket.IO co-op server for AURORA NOËL - Chạm Cùng Lúc",
+  "description": "Máy chủ đồng bộ thời gian thực cho trò chơi Chạm Cùng Lúc - Bầu Trời Của Hai Ta",
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js"

@@ -1,7 +1,7 @@
 const QUALITY_PRESETS = {
   high: {
     tier: 'high',
-    label: 'Ultra',
+    label: 'Rất nét',
     maxPixelRatio: 2.0,
     bloomEnabled: true,
     bloomStrength: 0.42,

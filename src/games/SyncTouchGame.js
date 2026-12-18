@@ -200,7 +200,7 @@ export class SyncTouchGame extends BaseScene {
         <div class="sync-timing-card glass-panel">
           <div class="sync-timing-head">
             <span data-role="sync-pattern-lbl">Kiểu: Nhịp Đơn</span>
-            <span data-role="timing-last">Độ lệch: -- ms</span>
+            <span data-role="timing-last">Độ lệch: -- mili-giây</span>
           </div>
           <div class="sync-timing-bar">
             <div class="sync-timing-zone"></div>
@@ -209,7 +209,7 @@ export class SyncTouchGame extends BaseScene {
         </div>
         <button type="button" class="sync-touch-pad" data-role="sync-tap-pad">
           <span data-role="pad-title">Chạm Để Đồng Bộ</span>
-          <span class="sync-touch-sub" data-role="pad-sub">Cả hai cùng chạm trong 300ms</span>
+          <span class="sync-touch-sub" data-role="pad-sub">Cả hai cùng chạm trong 300 mili-giây</span>
         </button>
       </div>
     `);
@@ -245,7 +245,7 @@ export class SyncTouchGame extends BaseScene {
         <span class="tutorial-badge">TRÒ CHƠI IV · ĐỒNG BỘ HAI TRÁI TIM</span>
         <h2 class="tutorial-title gold-text">Chạm Cùng Lúc</h2>
         <p class="perm-desc">
-          Cùng người thương chạm đèn lồng trong khoảng <strong>300ms</strong>, nối chuỗi nhịp để hai trái tim bay lên hợp nhất.
+          Cùng người thương chạm đèn lồng trong khoảng <strong>300 mili-giây</strong>, nối chuỗi nhịp để hai trái tim bay lên hợp nhất.
         </p>
 
         <div data-role="lobby-actions" style="display:flex;flex-direction:column;gap:10px;">
@@ -269,14 +269,14 @@ export class SyncTouchGame extends BaseScene {
           </div>
 
           <button type="button" class="btn-ghost" data-action="play-ai">
-            Chơi 1 mình (Bạn đồng hành AI)
+            Chơi 1 mình (Bạn đồng hành tự động)
           </button>
         </div>
 
         <div class="sync-room-code-box" data-role="waiting-box" style="display:none;">
           <span class="drawer-section-label">MÃ PHÒNG CỦA HAI TA</span>
           <div class="sync-room-code" data-role="code-display">----</div>
-          <button type="button" class="btn-ghost" data-action="copy-link">Sao chép link mời</button>
+          <button type="button" class="btn-ghost" data-action="copy-link">Sao chép đường dẫn mời</button>
         </div>
 
         <p class="sync-status-line" data-role="lobby-status"></p>
@@ -299,14 +299,14 @@ export class SyncTouchGame extends BaseScene {
 
     backdrop.querySelector('[data-action="create-room"]').addEventListener('click', async () => {
       Haptics.light();
-      setStatus('Đang tạo phòng kết nối real-time...');
+      setStatus('Đang tạo phòng kết nối trực tiếp...');
       this._bindRealtimeEvents();
       try {
         const res = await this.realtime.createRoom();
         actionsEl.style.display = 'none';
         waitingBox.style.display = 'flex';
         codeDisplay.textContent = res.code;
-        setStatus('Đang chờ người ấy nhập mã hoặc mở link mời...');
+        setStatus('Đang chờ người ấy nhập mã hoặc mở đường dẫn mời...');
       } catch (err) {
         setStatus(err.message, true);
       }
@@ -316,7 +316,7 @@ export class SyncTouchGame extends BaseScene {
       const link = this.realtime.buildInviteUrl();
       try {
         await navigator.clipboard.writeText(link);
-        setStatus('Đã sao chép link mời! Gửi cho người ấy nhé.');
+        setStatus('Đã sao chép đường dẫn mời! Gửi cho người ấy nhé.');
       } catch {
         setStatus(`Mã phòng: ${this.realtime.roomCode}`);
       }
@@ -389,7 +389,7 @@ export class SyncTouchGame extends BaseScene {
       }),
       this.realtime.on('room:partner_left', () => {
         if (this.phase !== 'ended' && this.phase !== 'finale') {
-          if (this.hud) this.hud.showToast('Người kia đã rời phòng — chuyển sang Bạn đồng hành AI');
+          if (this.hud) this.hud.showToast('Người kia đã rời phòng — chuyển sang Bạn đồng hành tự động');
           this.mode = 'ai';
           this._prepareAiStep();
         }
@@ -415,7 +415,7 @@ export class SyncTouchGame extends BaseScene {
       this.hud.showToast(
         this.mode === 'online'
           ? 'Đã ghép đôi 2 người! Chạm cùng lúc để thắp đèn lồng'
-          : 'Bạn đồng hành AI đã sẵn sàng — hãy bắt nhịp cùng ánh sáng bên phải!'
+          : 'Bạn đồng hành đã sẵn sàng — hãy bắt nhịp cùng ánh sáng bên phải!'
       );
     }
   }
@@ -477,7 +477,7 @@ export class SyncTouchGame extends BaseScene {
     }
     if (lastEl) {
       const sign = signedMs > 0 ? '+' : '';
-      lastEl.textContent = `${grade ? `${grade} · ` : ''}${sign}${signedMs} ms`;
+      lastEl.textContent = `${grade ? `${grade} · ` : ''}${sign}${signedMs} mili-giây`;
     }
   }
 
@@ -488,7 +488,7 @@ export class SyncTouchGame extends BaseScene {
 
     if (this.sfx) this.sfx.playStarConnect(this.currentStep);
     if (this.hud) {
-      this.hud.spawnCallout(`${grade} (${deltaMs}ms)`, deltaMs <= 70 ? 'gold' : 'mint');
+      this.hud.spawnCallout(`${grade} (${deltaMs} mili-giây)`, deltaMs <= 70 ? 'gold' : 'mint');
     }
 
     if (this.phase === 'ignite') {
@@ -499,11 +499,11 @@ export class SyncTouchGame extends BaseScene {
       this.lanternCoreMat.emissive.set('#ffae42');
       this.lanternCoreMat.emissiveIntensity = 3.2;
       this.lanternLight.intensity = 4.2;
-      if (this.hud) this.hud.showToast(`Thắp sáng thành công! Lệch ${deltaMs}ms`);
+      if (this.hud) this.hud.showToast(`Thắp sáng thành công! Lệch ${deltaMs} mili-giây`);
     } else {
       this.syncedCount += 1;
       this.currentStep += 1;
-      if (this.hud) this.hud.showToast(`Đồng nhịp hoàn hảo (${deltaMs}ms)`);
+      if (this.hud) this.hud.showToast(`Đồng nhịp hoàn hảo (${deltaMs} mili-giây)`);
     }
 
     if (this.syncedCount >= this.cfg.chainSteps) {
@@ -575,7 +575,7 @@ export class SyncTouchGame extends BaseScene {
               ? 'Cả hai đã chạm đúng nhịp dưới bầu trời cực quang.'
               : 'Em và ánh sáng đồng hành đã kết nối trái tim trọn vẹn.',
           stats: [
-            { label: 'Độ lệch TB', value: `${avgDelta} ms` },
+            { label: 'Độ lệch trung bình', value: `${avgDelta} mili-giây` },
             { label: 'Chuỗi đồng nhịp', value: `${this.syncedCount}/${this.cfg.chainSteps}` }
           ]
         });
@@ -592,7 +592,7 @@ export class SyncTouchGame extends BaseScene {
         stars: 0,
         score: 0,
         headline: 'Nhịp Chạm Bị Lỡ Mất Rồi',
-        subtitle: 'Hai trái tim vẫn chưa kịp chạm nhau trong khoảnh khắc 300ms.',
+        subtitle: 'Hai trái tim vẫn chưa kịp chạm nhau trong khoảnh khắc 300 mili-giây.',
         stats: [
           { label: 'Nhịp khớp', value: `${this.syncedCount}/${this.cfg.chainSteps}` },
           { label: 'Số lần lệch', value: `${this.misses}` }
@@ -606,7 +606,7 @@ export class SyncTouchGame extends BaseScene {
     this.hud.setHeader({
       title: 'Chạm Cùng Lúc',
       levelLabel: this.cfg.label,
-      metricLabel: this.mode === 'online' ? `Phòng ${this.realtime.roomCode}` : 'Đồng hành AI'
+      metricLabel: this.mode === 'online' ? `Phòng ${this.realtime.roomCode}` : 'Bạn đồng hành'
     });
 
     const slot = this.hud.getCustomSlotElement();
@@ -617,7 +617,7 @@ export class SyncTouchGame extends BaseScene {
     const padTitle = slot.querySelector('[data-role="pad-title"]');
     const padSub = slot.querySelector('[data-role="pad-sub"]');
 
-    if (modeLbl) modeLbl.textContent = this.mode === 'online' ? '2 Người Online' : 'Bạn đồng hành AI';
+    if (modeLbl) modeLbl.textContent = this.mode === 'online' ? '2 Người Trực Tuyến' : 'Bạn đồng hành';
     if (progLbl) progLbl.textContent = `${this.syncedCount} / ${this.cfg.chainSteps} nhịp`;
     if (missLbl) missLbl.textContent = `Lệch: ${this.misses}/${this.cfg.maxMisses}`;
     if (padTitle) {
@@ -627,7 +627,7 @@ export class SyncTouchGame extends BaseScene {
       padSub.textContent =
         this.mode === 'ai'
           ? 'Canh lúc vòng sáng chạm đèn lồng & tim phải lóe sáng!'
-          : 'Cùng chạm với người kia trong khoảng 300ms';
+          : 'Cùng chạm với người kia trong khoảng 300 mili-giây';
     }
     const patLbl = slot.querySelector('[data-role="sync-pattern-lbl"]');
     if (patLbl) {

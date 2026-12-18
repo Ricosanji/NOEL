@@ -87,8 +87,8 @@ export class HubHUD {
             type="button"
             class="icon-btn glass-panel boss-hub-btn"
             data-action="open-boss"
-            aria-label="Đối đầu Boss cuối Bóng Đêm Giáng Sinh"
-            title="Boss cuối: Bóng Đêm Giáng Sinh"
+            aria-label="Đối đầu Trùm cuối Bóng Đêm Giáng Sinh"
+            title="Trùm cuối: Bóng Đêm Giáng Sinh"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 2 9.5 8.5 3 9.2l5 4.4L6.5 20l5.5-3.4L17.5 20 16 13.6l5-4.4-6.5-.7Z"/>
@@ -119,7 +119,7 @@ export class HubHUD {
         </div>
       </header>
 
-      <div class="quality-pill" data-role="quality-pill">60 FPS · Ultra</div>
+      <div class="quality-pill" data-role="quality-pill">60 khung/giây · Rất nét</div>
       <div class="toast-pill glass-panel" data-role="toast"></div>
       <div class="moon-charge-pill glass-panel" data-role="moon-charge">✦ Đang lắng nghe mặt trăng...</div>
 
@@ -151,8 +151,8 @@ export class HubHUD {
             type="button"
             class="icon-btn"
             data-action="open-keepsakes"
-            aria-label="Mở hộp quà kỷ niệm và lịch Advent"
-            title="Quà tặng & Lịch Advent"
+            aria-label="Mở hộp quà kỷ niệm và lịch đếm ngược"
+            title="Quà tặng & Lịch Đếm Ngược"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <polyline points="20 12 20 22 4 22 4 12"/>
@@ -181,7 +181,7 @@ export class HubHUD {
         </nav>
 
         <p class="hud-hint" data-role="hint">
-          Chạm đèn lồng · Mở Hộp Quà 🎁 · Giữ 5s lên mặt trăng để tìm bí mật
+          Chạm đèn lồng · Mở Hộp Quà 🎁 · Giữ 5 giây lên mặt trăng để tìm bí mật
         </p>
       </footer>
 
@@ -248,7 +248,7 @@ export class HubHUD {
         <div class="keepsake-grid">
           <button type="button" class="keepsake-tile" data-feature="advent">
             <span class="keepsake-micro-tag ${adventOpened > 0 ? 'is-complete' : ''}">${adventOpened}/24 ô</span>
-            <span class="keepsake-tile-title">Lịch Advent 24 Ngày</span>
+            <span class="keepsake-tile-title">Lịch Đếm Ngược 24 Ngày</span>
             <span class="keepsake-tile-sub">Mở quà theo ngày thật &amp; đếm ngược 24/12</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="tree">
@@ -257,8 +257,8 @@ export class HubHUD {
             <span class="keepsake-tile-sub">Chạm quả châu phóng to ảnh kỷ niệm</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="card">
-            <span class="keepsake-micro-tag">Pop-up 3D</span>
-            <span class="keepsake-tile-title">Thiệp Sách Pop-Up</span>
+            <span class="keepsake-micro-tag">Thiệp nổi 3D</span>
+            <span class="keepsake-tile-title">Thiệp Sách Nổi 3D</span>
             <span class="keepsake-tile-sub">Chữ viết tay &amp; lưu thiệp thành ảnh</span>
           </button>
           <button type="button" class="keepsake-tile" data-feature="voice">
@@ -475,7 +475,7 @@ export class HubHUD {
     if (!this.qualityPill || !this.qualityManager) return;
     const fps = this.qualityManager.getFps();
     const label = this.qualityManager.getSettings().label;
-    this.qualityPill.textContent = `${fps} FPS · ${label}`;
+    this.qualityPill.textContent = `${fps} khung/giây · ${label}`;
   }
 
   refreshDockStates() {
@@ -509,7 +509,7 @@ export class HubHUD {
 
     this.el.querySelector('[data-role="drawer-kicker"]').textContent =
       preview.id === 'final_boss'
-        ? `BOSS CUỐI · ${preview.subtitle.toUpperCase()}`
+        ? `TRÙM CUỐI · ${preview.subtitle.toUpperCase()}`
         : `ĐÈN LỒNG ${preview.roman} · ${preview.subtitle.toUpperCase()}`;
     this.el.querySelector('[data-role="drawer-title"]').textContent = preview.title;
     this.el.querySelector('[data-role="drawer-location"]').textContent = preview.locationLabel;
@@ -627,7 +627,7 @@ export class HubHUD {
     }
     this.moonChargeEl.classList.add('is-visible');
     const secLeft = Math.max(0, Math.ceil((1 - progress) * 5));
-    this.moonChargeEl.textContent = `✦ Đang chạm vào mặt trăng... (${secLeft}s)`;
+    this.moonChargeEl.textContent = `✦ Đang chạm vào mặt trăng... (${secLeft} giây)`;
   }
 
   showMoonSecretModal() {

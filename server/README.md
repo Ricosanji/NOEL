@@ -1,6 +1,6 @@
-# AURORA NOËL – Hướng Dẫn Chạy Server Real-Time & Deploy
+# Bầu Trời Của Hai Ta – Hướng Dẫn Chạy Máy Chủ Đồng Bộ & Triển Khai
 
-Server Socket.IO gọn nhẹ dùng cho mini-game **"Chạm Cùng Lúc"** (đồng bộ 2 người chơi trong ngưỡng `300ms` qua mã phòng 4 số hoặc link mời `?room=XXXX`).
+Máy chủ Socket.IO gọn nhẹ dùng cho trò chơi **"Chạm Cùng Lúc"** (đồng bộ 2 người chơi trong ngưỡng `300 mili-giây` qua mã phòng 4 số hoặc đường dẫn mời `?room=XXXX`).
 
 ---
 

@@ -66,7 +66,7 @@ export class RealtimeClient {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.disconnect();
-        reject(new Error('Không thể kết nối tới server đồng bộ. Hãy thử chế độ Bạn đồng hành AI.'));
+        reject(new Error('Không thể kết nối tới máy chủ đồng bộ. Hãy thử chế độ Bạn đồng hành tự động.'));
       }, 3800);
 
       this.socket.once('connect', () => {
@@ -77,7 +77,7 @@ export class RealtimeClient {
       this.socket.once('connect_error', () => {
         clearTimeout(timer);
         this.disconnect();
-        reject(new Error('Server hiện chưa bật hoặc không phản hồi. Bạn có thể chơi cùng AI!'));
+        reject(new Error('Máy chủ hiện chưa bật hoặc không phản hồi. Bạn có thể chơi cùng Bạn đồng hành!'));
       });
 
       this.socket.connect();

@@ -217,22 +217,22 @@ export function buildSantaSleigh() {
   if (trailMesh.instanceColor) trailMesh.instanceColor.needsUpdate = true;
   root.add(trailMesh);
 
-  // 5. Quỹ đạo liên hoàn mượt mà: Bay ngang bầu trời trăng -> gần rìa phải màn hình vòng xuống -> lướt êm trên mặt tuyết & hồ băng trong quả cầu rồi bay vút lên
+  // 5. Quỹ đạo liên hoàn mượt mà: Bay ngang bầu trời trăng -> gần rìa phải màn hình vòng xuống -> đáp êm xuống bãi tuyết trống phía trước hồ băng trong quả cầu rồi vút lên
   const flightCurve = new THREE.CatmullRomCurve3(
     [
-      new THREE.Vector3(-7.6, 5.2, -13.0),
-      new THREE.Vector3(-3.2, 5.7, -10.5),
-      new THREE.Vector3(0.6, 5.9, -8.5),
-      new THREE.Vector3(3.5, 4.9, -7.8),
-      new THREE.Vector3(3.6, 2.8, -3.2),
-      new THREE.Vector3(2.4, 0.55, 1.0),
-      new THREE.Vector3(1.15, -0.14, 1.1),
-      new THREE.Vector3(0.05, -0.2, 0.88),
-      new THREE.Vector3(-1.05, -0.14, 0.92),
-      new THREE.Vector3(-2.4, 0.65, 0.7),
-      new THREE.Vector3(-3.6, 2.9, -3.8),
-      new THREE.Vector3(-4.8, 4.9, -9.2),
-      new THREE.Vector3(-7.8, 5.4, -12.8)
+      new THREE.Vector3(-7.4, 5.2, -12.5),
+      new THREE.Vector3(-3.0, 5.7, -10.2),
+      new THREE.Vector3(0.6, 5.8, -8.2),
+      new THREE.Vector3(3.4, 4.7, -7.2),
+      new THREE.Vector3(3.4, 2.5, -2.2),
+      new THREE.Vector3(2.2, 0.45, 1.35),
+      new THREE.Vector3(1.1, -0.2, 1.52),
+      new THREE.Vector3(0.0, -0.26, 1.48),
+      new THREE.Vector3(-1.05, -0.2, 1.42),
+      new THREE.Vector3(-2.15, 0.55, 1.15),
+      new THREE.Vector3(-3.4, 2.7, -3.0),
+      new THREE.Vector3(-4.5, 4.8, -8.5),
+      new THREE.Vector3(-7.6, 5.4, -12.4)
     ],
     false,
     'centripetal',

@@ -1,5 +1,5 @@
 /* =========================================================
-   AURORA NOËL – BOOT LOADER, KEEPSAKES, ADVENT, QUIZ & FINALE
+   BẦU TRỜI CỦA HAI TA – MÀN TẢI, KỶ NIỆM, ĐẾM NGƯỢC, CÂU ĐỐ & MÀN KẾT
    ========================================================= */
 
 #boot-loader {
@@ -25,8 +25,10 @@
 
 .boot-title {
   font-family: 'Playfair Display', Georgia, serif;
-  font-size: 1.45rem;
-  letter-spacing: 0.24em;
+  font-size: 1.22rem;
+  letter-spacing: 0.14em;
+  text-align: center;
+  padding: 0 16px;
   color: #fff0c8;
 }
 

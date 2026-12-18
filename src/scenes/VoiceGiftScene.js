@@ -138,7 +138,7 @@ export class VoiceGiftScene extends BaseScene {
         </div>
 
         <button type="button" class="blow-pad-btn" data-action="hold-open">
-          <span data-role="btn-label">Giữ tay 1.5s để bung hộp quà</span>
+          <span data-role="btn-label">Giữ tay 1,5 giây để bung hộp quà</span>
         </button>
       </div>
     `);
@@ -239,8 +239,8 @@ export class VoiceGiftScene extends BaseScene {
     if (this.hud) {
       this.hud.setHeader({
         title: 'Hộp Quà Giọng Nói',
-        levelLabel: 'Chưa gắn VOICE_URL',
-        metricLabel: 'Phát giai điệu hộp nhạc'
+        levelLabel: 'Giai điệu hộp nhạc',
+        metricLabel: 'Đang phát nhạc chúc mừng'
       });
     }
 

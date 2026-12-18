@@ -187,14 +187,14 @@ export class CrystalRhythmGame extends BaseScene {
     this.hud.setHeader({
       title: 'Pha Lê Giai Điệu',
       levelLabel: this.meta.label,
-      metricLabel: 'Combo 0 · 0đ'
+      metricLabel: 'Chuỗi 0 · 0đ'
     });
 
     this.hud.setCustomSlotHtml(`
       <div class="rhythm-dock">
         <div class="rhythm-top-strip glass-panel">
           <button type="button" class="rhythm-mic-btn" data-action="toggle-mic">
-            <span>🎙 Ngân nga Mic: Tắt</span>
+            <span>🎙 Ngân nga micro: Tắt</span>
           </button>
           <div class="rhythm-pitch-readout">
             <div data-role="pitch-hz">Chạm 4 phím pha lê</div>
@@ -232,15 +232,15 @@ export class CrystalRhythmGame extends BaseScene {
           if (ok) {
             this.micMode = true;
             micBtn.classList.add('is-on');
-            micBtn.innerHTML = '<span>🎙 Ngân nga Mic: BẬT</span>';
+            micBtn.innerHTML = '<span>🎙 Ngân nga micro: BẬT</span>';
             if (this.hud) this.hud.showToast('Hãy ngân nga trầm – cao để bắt nốt pha lê!');
           } else {
-            if (this.hud) this.hud.showToast('Không truy cập được Mic — tiếp tục chạm phím nhé', true);
+            if (this.hud) this.hud.showToast('Không truy cập được micro — tiếp tục chạm phím nhé', true);
           }
         } else {
           this.micMode = false;
           micBtn.classList.remove('is-on');
-          micBtn.innerHTML = '<span>🎙 Ngân nga Mic: Tắt</span>';
+          micBtn.innerHTML = '<span>🎙 Ngân nga micro: Tắt</span>';
         }
       });
     }
@@ -273,9 +273,9 @@ export class CrystalRhythmGame extends BaseScene {
         badge: `TRÒ CHƠI V · ${this.chart.title.toUpperCase()}`,
         title: 'Pha Lê Giai Điệu',
         steps: [
-          'Các viên pha lê rơi xuống theo giai điệu Giáng Sinh tự tổng hợp trực tiếp bằng WebAudio.',
-          'Chạm 4 phím pha lê (hoặc D / F / J / K) đúng lúc viên pha lê đi qua thanh vạch vàng để giữ Combo.',
-          'Bạn cũng có thể bật "Ngân nga Mic": ngân trầm hoặc cao để điều khiển làn nốt bằng chính giọng mình!'
+          'Các viên pha lê rơi xuống theo giai điệu Giáng Sinh tự tổng hợp trực tiếp.',
+          'Chạm 4 phím pha lê (hoặc phím D / F / J / K) đúng lúc viên pha lê đi qua vạch vàng để giữ chuỗi liên tiếp.',
+          'Bạn cũng có thể bật "Ngân nga micro": ngân trầm hoặc cao để điều khiển làn nốt bằng chính giọng mình!'
         ],
         ctaLabel: 'Bắt đầu hòa tấu',
         onStart: () => {
@@ -343,13 +343,13 @@ export class CrystalRhythmGame extends BaseScene {
         Haptics.lantern();
         if (this.hud) {
           this.hud.pulseScreenEdge('gold');
-          this.hud.spawnCallout('AURORA FEVER ×2!', 'gold');
+          this.hud.spawnCallout('BÙNG NỔ CỰC QUANG ×2!', 'gold');
         }
       } else if (this.hud && (isPerfect || this.combo % 5 === 0)) {
-        this.hud.spawnCallout(isPerfect ? 'PERFECT!' : 'GOOD', isPerfect ? 'mint' : 'gold');
+        this.hud.spawnCallout(isPerfect ? 'HOÀN HẢO!' : 'TỐT!', isPerfect ? 'mint' : 'gold');
       }
     } else if (this.hud && isPerfect) {
-      this.hud.spawnCallout(`FEVER ×2 · ${this.combo}`, 'gold');
+      this.hud.spawnCallout(`CỰC QUANG ×2 · ${this.combo}`, 'gold');
     }
 
     this.synth.playLaneHit(lane, isPerfect);
@@ -381,7 +381,7 @@ export class CrystalRhythmGame extends BaseScene {
           : `Đạt ${accuracy}% (cần tối thiểu 62% để đạt Hạng B). Hãy thử lại nhé!`,
         stats: [
           { label: 'Xếp hạng / Chính xác', value: `${rank} · ${accuracy}%` },
-          { label: 'Combo cao nhất', value: `${this.maxCombo}` }
+          { label: 'Chuỗi cao nhất', value: `${this.maxCombo}` }
         ]
       });
     }
@@ -450,7 +450,7 @@ export class CrystalRhythmGame extends BaseScene {
         if (this.feverTimer <= 0) {
           this.feverCharge = Math.max(0, this.feverCharge - 8);
         }
-        if (this.hud) this.hud.spawnCallout('MISS', 'danger');
+        if (this.hud) this.hud.spawnCallout('TRƯỢT', 'danger');
         continue;
       }
 
@@ -468,7 +468,7 @@ export class CrystalRhythmGame extends BaseScene {
       this.hud.setHeader({
         title: this.chart.title,
         levelLabel: this.meta.label,
-        metricLabel: `Combo ${this.combo} · ${this.score}đ`
+        metricLabel: `Chuỗi ${this.combo} · ${this.score}đ`
       });
 
       const slot = this.hud.getCustomSlotElement();
@@ -499,7 +499,7 @@ export class CrystalRhythmGame extends BaseScene {
         if (feverLbl) {
           feverLbl.textContent =
             this.feverTimer > 0
-              ? `FEVER ×2 · ${this.feverTimer.toFixed(1)}s`
+              ? `CỰC QUANG ×2 · ${this.feverTimer.toFixed(1)}s`
               : `CỰC QUANG ${Math.round(this.feverCharge)}%`;
         }
       }

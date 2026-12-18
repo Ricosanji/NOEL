@@ -29,10 +29,10 @@ function createNameplateTexture(nameText) {
   ctx.strokeRect(8, 8, w - 16, h - 16);
 
   ctx.fillStyle = '#231606';
-  ctx.font = '600 18px Georgia, serif';
+  ctx.font = '600 17px "Be Vietnam Pro", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('AURORA NOËL', w * 0.5, h * 0.34);
+  ctx.fillText('BẦU TRỜI CỦA HAI TA', w * 0.5, h * 0.34);
 
   ctx.font = 'italic 700 26px Georgia, serif';
   ctx.fillText(`✦ ${nameText} ✦`, w * 0.5, h * 0.68);
@@ -784,17 +784,18 @@ export function buildSnowGlobeVillage() {
 
   // Khói hơi nước bồng bềnh từ ống khói đầu tàu hỏa (InstancedMesh)
   const steamCount = 16;
-  const steamGeo = new THREE.SphereGeometry(0.036, 6, 6);
-  const steamMat = new THREE.MeshBasicMaterial({ color: '#eef6ff', transparent: true, opacity: 0.48, depthWrite: false });
+  const steamGeo = new THREE.SphereGeometry(0.038, 7, 7);
+  const steamMat = new THREE.MeshBasicMaterial({ color: '#eef6ff', transparent: true, opacity: 0.36, depthWrite: false });
   const steamInst = new THREE.InstancedMesh(steamGeo, steamMat, steamCount);
   steamInst.frustumCulled = false;
   const steamPuffs = [];
   const trainDummy = new THREE.Object3D();
   for (let i = 0; i < steamCount; i += 1) {
     trainDummy.position.set(0, -10, 0);
+    trainDummy.scale.setScalar(0.001);
     trainDummy.updateMatrix();
     steamInst.setMatrixAt(i, trainDummy.matrix);
-    steamPuffs.push({ x: 0, y: -10, z: 0, life: (i / steamCount) * 1.25, maxLife: 1.25 });
+    steamPuffs.push({ x: 0, y: -10, z: 0, vx: 0, vz: 0, life: (i / steamCount) * 0.95, maxLife: 0.95 });
   }
   steamInst.instanceMatrix.needsUpdate = true;
   villageGroup.add(steamInst);
@@ -1130,22 +1131,31 @@ export function buildSnowGlobeVillage() {
         );
       }
 
-      // Khói hơi nước bốc lên chính xác từ đỉnh ống khói đầu tàu (tính trực tiếp theo quaternion)
+      // Khói hơi nước bốc lên tản nhẹ tự nhiên từ đỉnh ống khói đầu tàu
       funnelWorldTmp.copy(funnelLocalOffset).applyQuaternion(loco.quaternion).add(loco.position);
       for (let i = 0; i < steamCount; i += 1) {
         const sp = steamPuffs[i];
         sp.life += dt * (trainBoost > 0 ? 1.55 : 1.0);
         if (sp.life >= sp.maxLife) {
           sp.life = 0;
-          sp.x = funnelWorldTmp.x;
+          sp.x = funnelWorldTmp.x + (Math.random() - 0.5) * 0.025;
           sp.y = funnelWorldTmp.y;
-          sp.z = funnelWorldTmp.z;
+          sp.z = funnelWorldTmp.z + (Math.random() - 0.5) * 0.025;
+          sp.vx = (Math.random() - 0.5) * 0.16;
+          sp.vz = (Math.random() - 0.5) * 0.16;
         } else {
-          sp.y += dt * 0.42;
+          sp.x += sp.vx * dt;
+          sp.y += dt * 0.34;
+          sp.z += sp.vz * dt;
         }
         const frac = sp.life / sp.maxLife;
-        trainDummy.position.set(sp.x, sp.y, sp.z);
-        trainDummy.scale.setScalar(Math.max(0.05, (0.45 + frac * 1.1) * (1 - frac * 0.55)));
+        if (sp.y < -5) {
+          trainDummy.position.set(0, -10, 0);
+          trainDummy.scale.setScalar(0.001);
+        } else {
+          trainDummy.position.set(sp.x, sp.y, sp.z);
+          trainDummy.scale.setScalar(Math.max(0.05, (0.38 + frac * 0.85) * (1 - frac * 0.72)));
+        }
         trainDummy.updateMatrix();
         steamInst.setMatrixAt(i, trainDummy.matrix);
       }

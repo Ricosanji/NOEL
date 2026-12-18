@@ -25,19 +25,19 @@ const BADGES = [
   {
     id: 'boss_slayer',
     title: 'Ánh Sáng Đêm Đông',
-    desc: 'Đánh bại Boss Bóng Đêm Giáng Sinh',
+    desc: 'Đánh bại Trùm cuối Bóng Đêm Giáng Sinh',
     check: ({ bossDefeated }) => bossDefeated
   },
   {
     id: 'advent_lover',
     title: 'Hành Trình Mùa Đông',
-    desc: 'Mở từ 5 ô Lịch Advent trở lên',
+    desc: 'Mở từ 5 ô Lịch Đếm Ngược trở lên',
     check: ({ adventCount }) => adventCount >= 5
   },
   {
     id: 'moon_whisperer',
     title: 'Bí Mật Mặt Trăng',
-    desc: 'Tìm thấy lời nhắn ẩn giữ 5s lên mặt trăng',
+    desc: 'Tìm thấy lời nhắn ẩn giữ 5 giây lên mặt trăng',
     check: ({ moonFound }) => moonFound
   }
 ];
@@ -97,7 +97,7 @@ export class AchievementsModal {
           </div>
           <div class="mastery-kpi">
             <div class="mastery-kpi-val">${adventCount}/24</div>
-            <div class="mastery-kpi-lbl">Lịch Advent</div>
+            <div class="mastery-kpi-lbl">Lịch Đếm Ngược</div>
           </div>
           <div class="mastery-kpi">
             <div class="mastery-kpi-val">${(quizSolved ? 1 : 0) + (moonFound ? 1 : 0)}/2</div>

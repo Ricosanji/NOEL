@@ -42,7 +42,7 @@ const httpServer = http.createServer((req, res) => {
   }
 
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
-  res.end('AURORA NOEL Socket.IO Server is running.');
+  res.end('Máy chủ đồng bộ Bầu Trời Của Hai Ta đang hoạt động.');
 });
 
 const io = new Server(httpServer, {
@@ -175,5 +175,5 @@ io.on('connection', (socket) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`AURORA NOEL Socket.IO server listening on port ${PORT}`);
+  console.log(`Máy chủ đồng bộ Bầu Trời Của Hai Ta đang chạy ở cổng ${PORT}`);
 });

@@ -255,7 +255,7 @@ export class AuroraCandleGame extends BaseScene {
         </div>
 
         <button type="button" class="blow-pad-btn" data-role="blow-btn">
-          <span>${hasMic ? 'Thổi vào Mic hoặc Giữ nút để thổi nhẹ' : 'Giữ để thổi nhẹ (Nhả bớt nếu quá mạnh)'}</span>
+          <span>${hasMic ? 'Thổi vào micro hoặc Giữ nút để thổi nhẹ' : 'Giữ để thổi nhẹ (Nhả bớt nếu quá mạnh)'}</span>
         </button>
       </div>
     `);

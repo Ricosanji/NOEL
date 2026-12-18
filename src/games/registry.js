@@ -23,9 +23,9 @@ const GAME_DETAILS = {
     playable: true,
     route: 'game:aurora_ski',
     levels: [
-      { level: 1, label: 'Mức I', sub: '108 BPM' },
-      { level: 2, label: 'Mức II', sub: '122 BPM' },
-      { level: 3, label: 'Mức III', sub: '136 BPM' }
+      { level: 1, label: 'Mức I', sub: '108 nhịp/phút' },
+      { level: 2, label: 'Mức II', sub: '122 nhịp/phút' },
+      { level: 3, label: 'Mức III', sub: '136 nhịp/phút' }
     ]
   },
   sync_touch: {
@@ -41,9 +41,9 @@ const GAME_DETAILS = {
     playable: true,
     route: 'game:crystal_rhythm',
     levels: [
-      { level: 1, label: 'Mức I', sub: 'Silent Night' },
-      { level: 2, label: 'Mức II', sub: 'Jingle Bells' },
-      { level: 3, label: 'Mức III', sub: 'Carol Bells' }
+      { level: 1, label: 'Mức I', sub: 'Đêm Thánh' },
+      { level: 2, label: 'Mức II', sub: 'Chuông Ngân' },
+      { level: 3, label: 'Mức III', sub: 'Chuông Tuyết' }
     ]
   }
 };

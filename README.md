@@ -1,6 +1,6 @@
-# AURORA NOËL – Bầu Trời Của Hai Ta
+# Bầu Trời Của Hai Ta – Trải Nghiệm Giáng Sinh 3D
 
-Trải nghiệm web game & thiệp Giáng Sinh 3D mobile-first (portrait) xây dựng bằng **Vite + Three.js (WebGL2) + GSAP + Howler + Socket.IO**.
+Trải nghiệm trò chơi & thiệp Giáng Sinh 3D ưu tiên màn hình dọc trên di động, xây dựng bằng **Vite + Three.js (WebGL2) + GSAP + Howler + Socket.IO**.
 
 ---
 
@@ -95,4 +95,4 @@ Thư mục xuất ra là `dist/`. Dự án đã cấu hình sẵn `vercel.json` 
 
 - **HTTPS bắt buộc khi lên mạng**: iOS Safari và Android Chrome chỉ cho phép bật **Gyroscope (`DeviceOrientationEvent`)** và **Microphone (`getUserMedia`)** trên `https://` (hoặc `localhost`).
 - **Màn hình tai thỏ / Dynamic Island**: Giao diện đã bọc `env(safe-area-inset-top / bottom / left / right)` và `100dvh`, vùng chạm tối thiểu `>= 48px`.
-- **Chế độ mượt pin / Giảm hiệu ứng**: Tự động hạ chất lượng theo FPS thực tế (`QualityManager`), hoặc người dùng có thể bật thủ công **"Tắt / giảm hiệu ứng"** trong menu Hộp Quà 🎁.
+- **Cài đặt mượt pin / Giảm hiệu ứng**: Tự động hạ chất lượng theo khung hình thực tế (`QualityManager`), hoặc người dùng có thể bật thủ công **"Tắt / giảm hiệu ứng"** trong menu Hộp Quà 🎁.

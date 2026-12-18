@@ -5,11 +5,11 @@ const ROUTE_CHAPTERS = {
   'game:frost_window': { kicker: 'CHƯƠNG I · ĐÈN LỒNG I', title: 'Cửa Sổ Sương Giá', sub: 'Lau sương tìm chòm sao ẩn' },
   'game:aurora_candle': { kicker: 'CHƯƠNG II · ĐÈN LỒNG II', title: 'Thổi Nến Cực Quang', sub: 'Dẫn ngọn lửa vượt gió bão' },
   'game:aurora_ski': { kicker: 'CHƯƠNG III · ĐÈN LỒNG III', title: 'Trượt Tuyết Cực Quang', sub: 'Đua nhịp điệu & thoát tuyết lở' },
-  'game:sync_touch': { kicker: 'CHƯƠNG IV · ĐÈN LỒNG IV', title: 'Chạm Cùng Lúc', sub: 'Đồng nhịp hai trái tim trong 300ms' },
+  'game:sync_touch': { kicker: 'CHƯƠNG IV · ĐÈN LỒNG IV', title: 'Chạm Cùng Lúc', sub: 'Đồng nhịp hai trái tim trong 300 mili-giây' },
   'game:crystal_rhythm': { kicker: 'CHƯƠNG V · ĐÈN LỒNG V', title: 'Pha Lê Giai Điệu', sub: 'Hòa tấu khúc Giáng Sinh' },
-  'game:final_boss': { kicker: 'CHƯƠNG CUỐI · BOSS', title: 'Bóng Đêm Giáng Sinh', sub: 'Đánh thức pháo hoa cực quang' },
+  'game:final_boss': { kicker: 'CHƯƠNG CUỐI · TRÙM CUỐI', title: 'Bóng Đêm Giáng Sinh', sub: 'Đánh thức pháo hoa cực quang' },
   'feature:tree': { kicker: 'GÓC KỶ NIỆM', title: 'Cây Thông Ảnh 3D', sub: 'Những quả châu lưu giữ ánh sáng' },
-  'feature:card': { kicker: 'ĐÊM 24 THÁNG 12', title: 'Thiệp Sách Pop-Up', sub: 'Nét chữ viết tay gửi người thương' },
+  'feature:card': { kicker: 'ĐÊM 24 THÁNG 12', title: 'Thiệp Sách Nổi 3D', sub: 'Nét chữ viết tay gửi người thương' },
   'feature:voice': { kicker: 'MÓN QUÀ ÂM THANH', title: 'Hộp Quà Giọng Nói', sub: 'Sóng âm hình dải cực quang' },
   'feature:finale': { kicker: 'HỒI KẾT', title: 'Bầu Trời Của Hai Ta', sub: 'Trái tim hóa thành chòm sao' }
 };

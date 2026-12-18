@@ -39,19 +39,19 @@ export function createHandwritingRevealMaterial(textTexture) {
         // Ánh vàng ngòi bút ngay tại điểm nét đang viết
         float nibGlow = exp(-abs(vUv.x - rowProgress) * 28.0) * step(0.01, rowProgress) * step(rowProgress, 0.99);
 
-        // Nền giấy kem ngà ấm áp có viền vàng sang trọng
+        // Nền giấy kem ngà dịu mắt (tránh lóa sáng chữ) có viền vàng sang trọng
         float edgeShade = length((vUv - vec2(0.5)) * vec2(1.0, 0.85));
-        vec3 paperCol = mix(vec3(0.97, 0.94, 0.88), vec3(0.90, 0.85, 0.75), smoothstep(0.32, 0.78, edgeShade));
-        vec3 goldLine = vec3(0.78, 0.58, 0.28);
+        vec3 paperCol = mix(vec3(0.91, 0.87, 0.79), vec3(0.84, 0.78, 0.68), smoothstep(0.32, 0.78, edgeShade));
+        vec3 goldLine = vec3(0.76, 0.56, 0.24);
 
         // Khung viền kép mảnh luôn hiện rõ quanh trang giấy
         float bx = abs(vUv.x - 0.5);
         float by = abs(vUv.y - 0.5);
         float outerFrame = step(0.452, max(bx, by)) * (1.0 - step(0.464, max(bx, by)));
         float innerFrame = step(0.432, max(bx, by)) * (1.0 - step(0.438, max(bx, by)));
-        paperCol = mix(paperCol, goldLine, clamp(outerFrame * 0.65 + innerFrame * 0.35, 0.0, 1.0));
+        paperCol = mix(paperCol, goldLine, clamp(outerFrame * 0.68 + innerFrame * 0.36, 0.0, 1.0));
 
-        float inkMask = tex.a * revealed;
+        float inkMask = clamp(tex.a * 1.25, 0.0, 1.0) * revealed;
         vec3 col = mix(paperCol, tex.rgb, inkMask);
         vec3 goldNib = vec3(1.0, 0.84, 0.44);
         col += goldNib * nibGlow * tex.a * 0.9;

@@ -32,7 +32,7 @@ export class GameHUD {
           class="icon-btn glass-panel"
           data-action="back-hub"
           aria-label="Quay lại quả cầu tuyết"
-          title="Về Hub"
+          title="Về Quả Cầu Tuyết"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M19 12H5"/>
@@ -41,7 +41,7 @@ export class GameHUD {
         </button>
 
         <div class="game-header-center glass-panel">
-          <span class="game-header-title" data-role="title">Aurora Noël</span>
+          <span class="game-header-title" data-role="title">Bầu Trời Của Hai Ta</span>
           <span class="game-header-meta" data-role="meta">Mức I</span>
         </div>
 

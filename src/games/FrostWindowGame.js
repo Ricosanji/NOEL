@@ -548,7 +548,7 @@ export class FrostWindowGame extends BaseScene {
         if (this.sfx) this.sfx.playStarConnect(i);
         if (this.hud) {
           if (combo >= 2 && timeBonus > 0) {
-            this.hud.spawnCallout(`COMBO x${combo} · +${timeBonus.toFixed(1)}s`, 'gold');
+            this.hud.spawnCallout(`CHUỖI ×${combo} · +${timeBonus.toFixed(1)} giây`, 'gold');
           } else {
             this.hud.spawnCallout(`SAO #${this.nextStarIdx}`, 'mint');
           }

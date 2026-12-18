@@ -54,9 +54,9 @@ export class AdventModal {
         <div class="drawer-head">
           <div>
             <p class="drawer-kicker">MÙA ĐÔNG CỦA HAI TA</p>
-            <h2 class="drawer-title" style="font-size:1.4rem;">Lịch Advent 24 Ngày</h2>
+            <h2 class="drawer-title" style="font-size:1.4rem;">Lịch Đếm Ngược 24 Ngày</h2>
           </div>
-          <button type="button" class="icon-btn glass-panel" data-action="close-advent" aria-label="Đóng lịch Advent">
+          <button type="button" class="icon-btn glass-panel" data-action="close-advent" aria-label="Đóng lịch đếm ngược">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
@@ -69,7 +69,7 @@ export class AdventModal {
         </div>
 
         <div class="reduced-fx-row">
-          <span>Chế độ chủ web: Mở thử toàn bộ 24 ngày</span>
+          <span>Chế độ xem trước: Mở thử toàn bộ 24 ngày</span>
           <button type="button" class="switch-pill ${this.previewMode ? 'is-on' : ''}" data-action="toggle-preview">
             ${this.previewMode ? 'Đang bật' : 'Mở thử'}
           </button>
@@ -172,7 +172,7 @@ export class AdventModal {
       detail.innerHTML = `
         <strong style="color:var(--gold-light);font-family:var(--font-serif);font-size:1.05rem;">Ngày ${day} tháng 12 chưa tới</strong>
         <p style="font-size:0.82rem;color:var(--text-muted);line-height:1.45;">
-          Hãy chờ đến đúng ngày ${day}/12 (hoặc bật nút <strong>"Mở thử"</strong> phía trên nếu bạn là chủ web).
+          Hãy chờ đến đúng ngày ${day}/12 (hoặc bật nút <strong>"Mở thử"</strong> phía trên để xem trước).
         </p>
       `;
       return;

@@ -13,7 +13,7 @@ import { clamp, damp } from '../utils/math.js';
 
 const LEVEL_CONFIGS = {
   1: {
-    label: 'Mức I · Nhịp Điệu 108 BPM',
+    label: 'Mức I · Nhịp 108 nhịp/phút',
     bpm: 108,
     baseSpeed: 16.0,
     courseLength: 680,
@@ -22,7 +22,7 @@ const LEVEL_CONFIGS = {
     targetGifts: 14
   },
   2: {
-    label: 'Mức II · Nhịp Điệu 122 BPM',
+    label: 'Mức II · Nhịp 122 nhịp/phút',
     bpm: 122,
     baseSpeed: 19.0,
     courseLength: 840,
@@ -31,7 +31,7 @@ const LEVEL_CONFIGS = {
     targetGifts: 18
   },
   3: {
-    label: 'Mức III · Tuyết Lở 136 BPM',
+    label: 'Mức III · Tuyết Lở 136 nhịp/phút',
     bpm: 136,
     baseSpeed: 22.0,
     courseLength: 1000,
@@ -275,7 +275,7 @@ export class AuroraSkiGame extends BaseScene {
     this.hud.setCustomSlotHtml(`
       <div class="ski-boss-bar glass-panel" data-role="boss-bar">
         <div class="ski-boss-head">
-          <span>⚠ BOSS TUYẾT LỞ PHÍA SAU</span>
+          <span>⚠ CƠN TUYẾT LỞ PHÍA SAU</span>
           <span data-role="boss-pct">An toàn</span>
         </div>
         <div class="gauge-track">
@@ -357,8 +357,8 @@ export class AuroraSkiGame extends BaseScene {
         title: 'Trượt Tuyết Dưới Cực Quang',
         steps: [
           'Nghiêng điện thoại (hoặc chạm giữ 2 nút Trái/Phải) để lạng lách qua rừng thông và trụ băng.',
-          'Nhặt hộp quà Giáng Sinh theo nhịp nhạc để tích điểm và giữ combo.',
-          'Chặng cuối có BOSS TUYẾT LỞ đuổi sát phía sau: hãy ăn Ngôi Sao Vàng tăng tốc để thoát khỏi cơn lũ tuyết!'
+          'Nhặt hộp quà Giáng Sinh theo nhịp nhạc để tích điểm và giữ chuỗi liên tiếp.',
+          'Chặng cuối có CƠN TUYẾT LỞ đuổi sát phía sau: hãy ăn Ngôi Sao Vàng tăng tốc để thoát khỏi cơn lũ tuyết!'
         ],
         ctaLabel: 'Bắt đầu trượt xuống núi',
         onStart: () => {
@@ -594,7 +594,7 @@ export class AuroraSkiGame extends BaseScene {
       if (this.sfx) this.sfx.playAvalancheRumble();
       Haptics.blizzard();
       if (this.hud) {
-        this.hud.showToast('CẢNH BÁO: BOSS TUYẾT LỞ ĐANG ĐUỔI THEO!', true);
+        this.hud.showToast('CẢNH BÁO: CƠN TUYẾT LỞ ĐANG ĐUỔI THEO!', true);
       }
     }
 

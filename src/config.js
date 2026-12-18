@@ -1,5 +1,5 @@
 /**
- * AURORA NOËL – Tệp cấu hình cá nhân hóa món quà Giáng Sinh
+ * Bầu Trời Của Hai Ta – Tệp cấu hình cá nhân hóa món quà Giáng Sinh
  * ------------------------------------------------------------------
  * Chỉnh sửa các thông số bên dưới để dành tặng người thương của bạn.
  * - NAME: Tên người nhận (tự động bỏ dấu để ghép thành chòm sao trên bầu trời).
@@ -66,10 +66,10 @@ export const CONFIG = {
       id: 'lantern_4',
       roman: 'IV',
       title: 'Chạm Cùng Lúc',
-      subtitle: 'Kết nối hai trái tim qua 300ms',
+      subtitle: 'Kết nối hai trái tim trong 300 mili-giây',
       locationLabel: 'Cây cầu đá cổ qua vịnh băng',
       teaser:
-        'Hai người cùng chạm đèn lồng trong khoảnh khắc 300ms để nối nhịp và hợp nhất hai trái tim (hỗ trợ 2 người online hoặc AI đồng hành).',
+        'Hai người cùng chạm đèn lồng trong khoảnh khắc 300 mili-giây để nối nhịp và hợp nhất hai trái tim (hỗ trợ 2 người trực tuyến hoặc bạn đồng hành tự động).',
       gameId: 'sync_touch',
       color: '#f6cb86',
       position: [1.56, 0.44, 0.42]
@@ -81,7 +81,7 @@ export const CONFIG = {
       subtitle: 'Nhịp điệu & ngân nga khúc Giáng Sinh',
       locationLabel: 'Quảng trường ánh nến trung tâm',
       teaser:
-        'Chạm 4 phím pha lê hoặc bật chế độ ngân nga vào micro theo giai điệu Giáng Sinh để đạt xếp hạng S.',
+        'Chạm 4 phím pha lê hoặc bật chế độ ngân nga vào micro theo giai điệu Giáng Sinh để đạt hạng cao nhất.',
       gameId: 'crystal_rhythm',
       color: '#ffe3a8',
       position: [0.92, 0.42, 1.56]
@@ -117,15 +117,15 @@ export const CONFIG = {
     { day: 11, type: 'note', title: 'Ngày 11 · Gió Đông Về', content: 'Đừng quên mặc thêm áo ấm mỗi tối nhé, cô gái của bầu trời sao.' },
     { day: 12, type: 'note', title: 'Ngày 12 · Nửa Chặng Đường', content: 'Còn nửa tháng nữa là đến Giáng Sinh — và từng ngày có em đều là ngày lễ.' },
     { day: 13, type: 'photo', title: 'Ngày 13 · Ánh Nhìn Đêm Sao', content: 'Chòm sao mang tên em vẫn luôn tỏa sáng ở hướng Bắc trên bầu trời của chúng ta.' },
-    { day: 14, type: 'challenge', title: 'Ngày 14 · Nhịp Đập 300ms', content: 'Cùng thử chạm đồng bộ hai trái tim qua Đèn Lồng IV xem chúng ta ăn ý đến đâu.', gameLanternId: 'lantern_4' },
+    { day: 14, type: 'challenge', title: 'Ngày 14 · Nhịp Đập 300 Mili-Giây', content: 'Cùng thử chạm đồng bộ hai trái tim qua Đèn Lồng IV xem chúng ta ăn ý đến đâu.', gameLanternId: 'lantern_4' },
     { day: 15, type: 'note', title: 'Ngày 15 · Bản Tình Ca', content: 'Nếu phải chọn một giai điệu cho mùa đông này, đó chắc chắn là tiếng cười của em.' },
     { day: 16, type: 'note', title: 'Ngày 16 · Hạt Tuyết Đầu', content: 'Cảm ơn em vì đã luôn kiên nhẫn, dịu dàng và tin tưởng vào hành trình của hai đứa.' },
-    { day: 17, type: 'challenge', title: 'Ngày 17 · Ngân Nga Đêm Đông', content: 'Bật micro và ngân nga một khúc Giáng Sinh tại Đèn Lồng V để đạt hạng S nhé!', gameLanternId: 'lantern_5' },
+    { day: 17, type: 'challenge', title: 'Ngày 17 · Ngân Nga Đêm Đông', content: 'Bật micro và ngân nga một khúc Giáng Sinh tại Đèn Lồng V để đạt hạng cao nhất nhé!', gameLanternId: 'lantern_5' },
     { day: 18, type: 'note', title: 'Ngày 18 · Ánh Sáng Cực Quang', content: 'Chỉ cần còn giữ ngọn đèn trong tim, bầu trời đêm nào cũng sẽ hóa thành cực quang.' },
     { day: 19, type: 'photo', title: 'Ngày 19 · Mảnh Ký Ức Vàng', content: 'Mọi bức ảnh đẹp nhất đều là những khoảnh khắc không cần tạo dáng mà vẫn rạng rỡ.' },
     { day: 20, type: 'note', title: 'Ngày 20 · Bốn Ngày Nữa Thôi', content: 'Đếm ngược bốn đêm nữa trước khi tấm thiệp Giáng Sinh lớn nhất tự động hé mở.' },
     { day: 21, type: 'note', title: 'Ngày 21 · Đông Chí', content: 'Đêm dài nhất trong năm, nhưng có em thì đêm nào cũng trôi qua thật êm đềm.' },
-    { day: 22, type: 'challenge', title: 'Ngày 22 · Ánh Sao Dũng Cảm', content: 'Thử thách Boss cuối Bóng Đêm Giáng Sinh để đón màn pháo hoa cực quang nhé!', gameLanternId: 'final_boss' },
+    { day: 22, type: 'challenge', title: 'Ngày 22 · Ánh Sao Dũng Cảm', content: 'Thử thách Trùm Cuối Bóng Đêm Giáng Sinh để đón màn pháo hoa cực quang nhé!', gameLanternId: 'final_boss' },
     { day: 23, type: 'note', title: 'Ngày 23 · Đêm Trước Lễ', content: 'Ngày mai là đêm Giáng Sinh rồi — hãy chuẩn bị tinh thần mở món quà đặc biệt nhất!' },
     { day: 24, type: 'grand_card', title: 'Đêm 24/12 · Thiệp Giáng Sinh Lớn', content: 'Chúc mừng Giáng Sinh! Tấm thiệp 3D viết tay dành riêng cho em đã chính thức mở khóa.' }
   ],
@@ -135,18 +135,18 @@ export const CONFIG = {
    */
   LOVE_QUIZ: [
     {
-      question: 'Khoảnh khắc nào trên bầu trời Aurora Noël được dùng để tính vị trí các vì sao thật?',
+      question: 'Khoảnh khắc nào trên Bầu Trời Của Hai Ta được dùng để tính vị trí các vì sao thật?',
       options: ['Đêm kỷ niệm của hai ta', 'Giữa trưa mùa hè', 'Ngày đầu năm dương lịch', 'Ngẫu nhiên mỗi lần mở'],
       correctIndex: 0,
-      hint: 'Hãy xem dòng chữ nhỏ trên màn mở đầu hoặc thanh tiêu đề Hub nhé!',
+      hint: 'Hãy xem dòng chữ nhỏ trên màn mở đầu hoặc thanh tiêu đề ở quả cầu tuyết nhé!',
       sweetReply: 'Đúng rồi! Bầu trời này chỉ dành cho đúng đêm kỷ niệm của riêng hai ta.'
     },
     {
-      question: 'Khi hai người cùng chạm chiếc đèn lồng ở Game IV, cần đồng bộ trong tối đa bao lâu?',
+      question: 'Khi hai người cùng chạm chiếc đèn lồng ở Trò Chơi IV, cần đồng bộ trong tối đa bao lâu?',
       options: ['1 giây', '300 mili-giây', '2 giây', '5 giây'],
       correctIndex: 1,
-      hint: 'Khoảng thời gian ngắn hơn một cái chớp mắt: 300ms.',
-      sweetReply: 'Chuẩn xác! Hai trái tim hòa nhịp chỉ trong 300ms diệu kỳ.'
+      hint: 'Khoảng thời gian ngắn hơn một cái chớp mắt: 300 mili-giây.',
+      sweetReply: 'Chuẩn xác! Hai trái tim hòa nhịp chỉ trong 300 mili-giây diệu kỳ.'
     },
     {
       question: 'Điều gì thắp sáng rực rỡ nhất trong quả cầu tuyết nhỏ bé này?',
@@ -158,10 +158,10 @@ export const CONFIG = {
   ],
 
   SECRET_GIFT: {
-    title: 'Món Quà Bí Mật Đêm Noel',
+    title: 'Món Quà Bí Mật Đêm Giáng Sinh',
     message:
       'Cảm ơn em đã đi qua từng chiếc đèn lồng và trả lời trọn vẹn cả 3 câu hỏi. Món quà thật sự ngoài đời anh đang cất giữ để trao tận tay em: một cái ôm thật chặt và một mùa Giáng Sinh bình yên bên nhau.',
-    vowCode: 'AURORA-FOREVER-2412'
+    vowCode: 'MÃI-BÊN-NHAU-2412'
   },
 
   FINALE_LINES: [

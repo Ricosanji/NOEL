@@ -68,7 +68,7 @@ function createProceduralMemoryDataUrl(title, date, index) {
 
   ctx.fillStyle = 'rgba(255,229,163,0.7)';
   ctx.font = '18px Georgia, serif';
-  ctx.fillText(`AURORA NOËL · ${CONFIG.NAME}`, 256, 318);
+  ctx.fillText(`BẦU TRỜI CỦA HAI TA · ${CONFIG.NAME}`, 256, 318);
 
   return c.toDataURL('image/png');
 }
@@ -316,7 +316,7 @@ export class ChristmasTreeScene extends BaseScene {
         this.heroTree.pulseWave();
         Haptics.lantern();
         if (this.audio) this.audio.playLanternChime(4);
-        if (this.hud) this.hud.showToast('Ngôi sao Bethlehem vừa thắp sáng cả cây thông kỷ niệm!');
+        if (this.hud) this.hud.showToast('Ngôi sao Giáng Sinh vừa thắp sáng cả cây thông kỷ niệm!');
       }
     }
   }

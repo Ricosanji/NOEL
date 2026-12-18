@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "AURORA NOËL – Bầu Trời Của Hai Ta | 3D Mobile-First Christmas Experience",
+  "description": "Bầu Trời Của Hai Ta · Trải nghiệm Giáng Sinh 3D trên di động",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",

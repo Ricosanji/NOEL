@@ -281,7 +281,7 @@ export class FinalBossGame extends BaseScene {
           <div class="boss-nova-row">
             <div class="boss-nova-meter">
               <div class="sync-timing-head">
-                <span>Năng lượng Tinh Tú (Graze)</span>
+                <span>Năng lượng Tinh Tú (Lướt sát)</span>
                 <span data-role="nova-pct">0%</span>
               </div>
               <div class="rhythm-fever-track">
@@ -348,7 +348,7 @@ export class FinalBossGame extends BaseScene {
     }
     if (this.hud) {
       this.hud.pulseScreenEdge('gold');
-      this.hud.spawnCallout('TINH TÚ BÙNG NỔ! -28 HP', 'gold');
+      this.hud.spawnCallout('TINH TÚ BÙNG NỔ! -28 Sinh lực', 'gold');
     }
     if (this.bossHp <= 0) {
       this._triggerBossDefeatFireworks();
@@ -567,7 +567,7 @@ export class FinalBossGame extends BaseScene {
         headline: 'Ánh Sáng Tạm Tắt Giữa Màn Đêm',
         subtitle: 'Hãy giữ bình tĩnh né giữa khe cánh hoa tuyết và thử lại nhé!',
         stats: [
-          { label: 'Tiến độ Boss', value: `${hpPct}%` },
+          { label: 'Tiến độ Trùm cuối', value: `${hpPct}%` },
           { label: 'Giai đoạn', value: `${this.bossStage + 1}/3` }
         ]
       });
@@ -734,7 +734,7 @@ export class FinalBossGame extends BaseScene {
           this._clearBulletsNear(0, 0, 9.0);
           if (this.bossSfx) this.bossSfx.playBossPhaseShift();
           Haptics.medium();
-          if (this.hud) this.hud.showToast(`Boss chuyển sang ${PHASE_NAMES[nextStage]}!`);
+          if (this.hud) this.hud.showToast(`Bóng Đêm chuyển sang ${PHASE_NAMES[nextStage]}!`);
         }
 
         if (this.bossHp <= 0) {
@@ -783,7 +783,7 @@ export class FinalBossGame extends BaseScene {
           if (this.bossSfx) this.bossSfx.playPlayerGrazed();
           if (this.hud) {
             this.hud.pulseScreenEdge('danger');
-            this.hud.showToast('Trúng tia Laser Cực Quang!', true);
+            this.hud.showToast('Trúng tia sáng Cực Quang!', true);
           }
           if (this.playerHearts <= 0) {
             this._triggerLose();
@@ -829,7 +829,7 @@ export class FinalBossGame extends BaseScene {
           if (this.bossSfx) this.bossSfx.playPlayerGrazed();
           if (this.hud) {
             this.hud.pulseScreenEdge('danger');
-            this.hud.showToast('Trúng đạn! Khiên ánh sáng bảo vệ 1.2s', true);
+            this.hud.showToast('Trúng đạn! Khiên ánh sáng bảo vệ 1,2 giây', true);
           }
 
           if (this.playerHearts <= 0) {
@@ -841,7 +841,7 @@ export class FinalBossGame extends BaseScene {
           const prevReady = this.ai.canTriggerNova();
           const nextCharge = this.ai.addGraze(7);
           if (!prevReady && nextCharge >= 100 && this.hud) {
-            this.hud.spawnCallout('TINH TÚ SẴN SÀNG! (Space)', 'gold');
+            this.hud.spawnCallout('TINH TÚ SẴN SÀNG! (Phím Cách)', 'gold');
           }
         }
       }
