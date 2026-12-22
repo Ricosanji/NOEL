@@ -9,10 +9,10 @@
  * - VOICE_URL: Đường dẫn file ghi âm lời chúc (để rỗng '' nếu chưa dùng).
  */
 export const CONFIG = {
-  NAME: 'Linh',
+  NAME: 'Vy',
   MESSAGE:
     'Giữa đêm đông lấp lánh cực quang, anh giữ lại bầu trời sao của ngày mình bắt đầu — để mỗi lần em chạm vào quả cầu tuyết, cả thế giới lại dịu dàng sáng lên vì em.',
-  ANNIVERSARY_DATE: '2024-12-24T21:00:00+07:00',
+  ANNIVERSARY_DATE: '2026-12-24T21:00:00+07:00',
   LOCATION: {
     lat: 21.0285,
     lon: 105.8542,
@@ -22,7 +22,19 @@ export const CONFIG = {
    * Định dạng mỗi phần tử ảnh (dành cho game khung hình kỷ niệm):
    * { url: '/photos/01.jpg', caption: 'Đêm Giáng Sinh đầu tiên', date: '24.12.2024' }
    */
-  PHOTOS: [],
+  PHOTOS: [
+    { url: '/photos/01.jpg', caption: 'Bên hang đá lấp lánh ánh đèn', date: 'Giáng Sinh' },
+    { url: '/photos/02.jpg', caption: 'Đêm Giáng Sinh rạng rỡ của Vy', date: 'Giáng Sinh' },
+    { url: '/photos/03.jpg', caption: 'Khoảnh khắc soi gương bên cây thông', date: 'Mùa Đông' },
+    { url: '/photos/04.jpg', caption: 'Một góc nhỏ thật dịu dàng', date: 'Kỷ Niệm' },
+    { url: '/photos/05.jpg', caption: 'Rực rỡ dưới ánh đèn cây thông', date: 'Đêm Đông' },
+    { url: '/photos/06.jpg', caption: 'Vi vu phố cổ Hà Nội đêm đông', date: 'Hà Nội' },
+    { url: '/photos/07.jpg', caption: 'Khoảnh khắc Photo Time siêu đáng yêu', date: '31.12.2024' }
+  ],
+  CARD_PHOTOS: [
+    { url: '/photos/card-01.jpg', caption: 'Bên Cây Thông Noel', date: '24.12.2026', focusY: 0.42 },
+    { url: '/photos/card-02.jpg', caption: 'Mùa Đông Bên Vy', date: '24.12.2026', focusY: 0.72 }
+  ],
   VOICE_URL: '',
 
   LANTERNS: [

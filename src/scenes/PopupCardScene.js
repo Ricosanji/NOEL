@@ -13,6 +13,8 @@ import { BaseScene } from './BaseScene.js';
 
 function buildSpreadTexts() {
   const name = CONFIG.NAME;
+  const cardPhoto1 = CONFIG.CARD_PHOTOS?.[0] || CONFIG.PHOTOS?.[0];
+  const cardPhoto2 = CONFIG.CARD_PHOTOS?.[1] || CONFIG.PHOTOS?.[1];
   return [
     {
       pageLabel: 'Trang 1 / 3 · Khởi Đầu',
@@ -29,9 +31,10 @@ function buildSpreadTexts() {
       message:
         `Dưới bầu trời đầy sao và ánh đèn vàng ấm áp, từng bước chân bên ${name} đều hóa thành một mảnh ký ức lấp lánh không thể nào quên.`,
       footer: '✦ Giữ mãi ánh sáng của hai ta ✦',
-      photoCaption: CONFIG.PHOTOS?.[0]?.caption || 'Phố Đèn Vàng Đêm Đông',
-      photoDate: CONFIG.PHOTOS?.[0]?.date || 'Kỷ Niệm',
-      photoUrl: CONFIG.PHOTOS?.[0]?.url || null,
+      photoCaption: cardPhoto1?.caption || 'Phố Đèn Vàng Đêm Đông',
+      photoDate: cardPhoto1?.date || 'Kỷ Niệm',
+      photoUrl: cardPhoto1?.url || null,
+      photoFocusY: typeof cardPhoto1?.focusY === 'number' ? cardPhoto1.focusY : 0.5,
       palette: ['#241638', '#4c2c5c']
     },
     {
@@ -40,9 +43,10 @@ function buildSpreadTexts() {
       message:
         `Chúc ${name} một mùa Giáng Sinh bình yên, dịu dàng và thật nhiều nụ cười. Dù bao mùa tuyết nữa qua đi, bầu trời này vẫn luôn dành riêng cho em.`,
       footer: '✦ Yêu Em Hơn Cả Ngàn Ánh Sao ✦',
-      photoCaption: CONFIG.PHOTOS?.[1]?.caption || 'Dưới Dải Cực Quang',
-      photoDate: CONFIG.PHOTOS?.[1]?.date || 'Mãi Mãi',
-      photoUrl: CONFIG.PHOTOS?.[1]?.url || null,
+      photoCaption: cardPhoto2?.caption || 'Dưới Dải Cực Quang',
+      photoDate: cardPhoto2?.date || 'Mãi Mãi',
+      photoUrl: cardPhoto2?.url || null,
+      photoFocusY: typeof cardPhoto2?.focusY === 'number' ? cardPhoto2.focusY : 0.5,
       palette: ['#0c2238', '#1b5064']
     }
   ];
@@ -129,7 +133,8 @@ function paintPolaroidArt(ctx, w, h, spread, loadedImg = null) {
     const scale = Math.max(fw / loadedImg.width, fh / loadedImg.height);
     const dw = loadedImg.width * scale;
     const dh = loadedImg.height * scale;
-    ctx.drawImage(loadedImg, fx + (fw - dw) * 0.5, fy + (fh - dh) * 0.5, dw, dh);
+    const focusY = typeof spread.photoFocusY === 'number' ? spread.photoFocusY : 0.5;
+    ctx.drawImage(loadedImg, fx + (fw - dw) * 0.5, fy + (fh - dh) * focusY, dw, dh);
     ctx.restore();
   } else {
     const [c1, c2] = spread.palette;
